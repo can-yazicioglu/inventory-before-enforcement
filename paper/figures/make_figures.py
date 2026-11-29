@@ -9,11 +9,11 @@ Reads the stored tables under $IBE_DATA: v3/res_base (12 homes, UNSW 2016), val/
 Writes eight figures as PDF and PNG, and results_tables.md with the numbers behind every mark:
   fig_exceedance      exceedance after enforcement, three rules
   fig_certification   share of devices that GT-C enforces by day T
-  fig_calibration     realised over predicted new flow types
+  fig_calibration     realised over estimated new flow types
   fig_discrimination  fixed 14 days on the episodes that GT-C enforced and on those it did not
   fig_risk_coverage   exceedance against the share of episodes enforced, for every threshold of the rules
   fig_alertday        the alert-day estimate D(T)/T and the order-statistic bound
-  fig_fleet           one list for all homes that run the same device model
+  fig_fleet           one list for all homes that run the same product
   fig_capture_length  how long a capture must be before the primary metric can be evaluated
 """
 import os
@@ -97,7 +97,7 @@ def exceedance(md):
         ax.set_xticks([0, 0.1, 0.25, 0.5, 0.75])
         ax.set_xticklabels(["0", "10", "25", "50", "75"])
         rows_axis(ax, [n for _, n in ALL_SETS], lv_name)
-    axes[1].set_xlabel("learning episodes whose alert-day rate exceeded the target in the next 14 active days (percent)")
+    axes[1].set_xlabel("observation episodes whose alert-day rate exceeded the target in the next 14 active days (percent)")
     axes[0].text(0.115, -0.47, "10 percent", color=MUTED, fontsize=6.5, va="top")
     fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.08),
                handletextpad=0.3, columnspacing=1.6)
@@ -105,7 +105,7 @@ def exceedance(md):
     t = pd.DataFrame(rows, columns=["data", "level", "rule", "episodes", "enforced share", "median day",
                                     "exceedance", "low", "high"])
     md.append("## Figure: exceedance after enforcement (target 0.3 new flow types per day, next 14 active days)\n")
-    md.append("Exceedance: share of enforced learning episodes whose alert-day rate was above the target. "
+    md.append("Exceedance: share of enforced observation episodes whose alert-day rate was above the target. "
               "Interval: 95 percent cluster bootstrap over devices.\n")
     md.append(t.to_markdown(index=False, floatfmt=".3f") + "\n")
 
@@ -158,20 +158,20 @@ def calibration(md):
             ax.plot(r.dev_median, i - 0.12, marker="o", ms=4.5, color=BLUE, mec="white", mew=0.6,
                     label="Good-Turing estimate" if (i == 0 and lv == "port") else None)
             ax.plot(r.dev_median_corrected, i + 0.12, marker="D", ms=4, color=ORANGE, mec="white", mew=0.6, ls="none",
-                    label="with drift correction" if (i == 0 and lv == "port") else None)
+                    label="with the correction for change over time" if (i == 0 and lv == "port") else None)
             rows.append((ds_name, lv, int(r.devices), int(r.dev_with_pred), r.dev_median, r.dev_med_lo, r.dev_med_hi,
                          r.dev_median_corrected, r.pooled, r.pooled_lo, r.pooled_hi))
         ax.axvline(1.0, color=MUTED, lw=0.6, ls=(0, (3, 3)))
         ax.set_xlim(0, 2.2)
         rows_axis(ax, [n for _, n in ALL_SETS], lv_name)
-    axes[1].set_xlabel("realised new flow types / predicted, median over devices (1 = calibrated, above 1 = underestimate)")
+    axes[1].set_xlabel("realised new flow types / estimated, median over devices (1 = estimate matches, above 1 = underestimate)")
     fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", ncol=2, bbox_to_anchor=(0.5, 1.08),
                handletextpad=0.3, columnspacing=1.6)
     save(fig, "fig_calibration")
-    t = pd.DataFrame(rows, columns=["data", "level", "devices", "devices with a prediction", "median ratio", "low", "high",
+    t = pd.DataFrame(rows, columns=["data", "level", "devices", "devices with an estimate above zero", "median ratio", "low", "high",
                                     "median ratio corrected", "pooled ratio", "pooled low", "pooled high"])
-    md.append("## Figure: calibration (first learning episode, T at least 7, no smoothing)\n")
-    md.append("Ratio: realised new flow types over predicted. Median ratio: over the devices with a prediction above zero, with a "
+    md.append("## Figure: calibration of the estimate (first observation episode, T at least 7, no smoothing)\n")
+    md.append("Ratio: realised new flow types over estimated. Median ratio: over the devices with an estimate above zero, with a "
               "95 percent bootstrap interval. Pooled ratio: all devices together. In UNSW 2025 v1 one device shows 22,797 flow "
               "types at the svc level and decides the pooled ratio alone, so the pooled ratio of that archive is not interpretable.\n")
     md.append(t.to_markdown(index=False, floatfmt=".3f") + "\n")
@@ -258,7 +258,7 @@ def risk_coverage(md):
         axes[a][0].set_ylabel(f"{lv} level\nexceedance (percent)")
         axes[a][0].set_yticks([0, 0.25, 0.5] if lv == "svc" else [0, 0.25, 0.5, 0.75, 1])
         axes[a][0].set_yticklabels(["0", "25", "50"] if lv == "svc" else ["0", "25", "50", "75", "100"])
-    fig.supxlabel("learning episodes enforced (percent)", fontsize=8, y=0.0)
+    fig.supxlabel("observation episodes enforced (percent)", fontsize=8, y=0.0)
     handles, labels = axes[0][0].get_legend_handles_labels()
     handles.append(plt.Line2D([], [], ls="none", marker="o", ms=6.5, color=MUTED, mec="white", mew=0.9))
     labels.append("large mark: the rule as used (target 0.3, day 14)")
@@ -297,19 +297,19 @@ def alertday(md):
     axes[1].set_xlim(0.84, 1.0)
     axes[1].set_xticks([0.85, 0.90, 0.95, 1.0])
     axes[1].set_xticklabels(["85", "90", "95", "100"])
-    rows_axis(axes[0], [n for _, n in ALL_SETS], "alert days: realised / predicted by D(T)/T")
+    rows_axis(axes[0], [n for _, n in ALL_SETS], "alert days: realised / estimated by D(T)/T")
     rows_axis(axes[1], [n for _, n in ALL_SETS], "days within the 90 percent bound (percent)")
-    axes[0].set_xlabel("1 = calibrated, above 1 = more alert days than predicted")
+    axes[0].set_xlabel("1 = estimate matches, above 1 = more alert days than estimated")
     axes[1].set_xlabel("nominal level: 90 percent")
     fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.07),
                handletextpad=0.3, columnspacing=1.6)
     save(fig, "fig_alertday")
-    t = pd.DataFrame(rows, columns=["data", "level", "devices", "device-days", "alert-day rate", "predicted", "ratio", "low", "high",
+    t = pd.DataFrame(rows, columns=["data", "level", "devices", "device-days", "alert-day rate", "estimated", "ratio", "low", "high",
                                     "within the 90 percent bound", "days with a bound"])
-    md.append("## Figure: the alert-day estimate and the order-statistic bound (first learning episode, T at least 7)\n")
-    md.append("Alert-day rate: share of days on which the device showed a flow type it had never shown before. Predicted: mean of "
+    md.append("## Figure: the alert-day estimate and the order-statistic bound (first observation episode, T at least 7)\n")
+    md.append("Alert-day rate: share of days on which the device showed a flow type it had never shown before. Estimated: mean of "
               "D(T)/T, where D(T) is the number of the first T days that carry a flow type seen on no other of those days. Ratio: "
-              "realised alert days over predicted, with a 95 percent cluster bootstrap interval over devices. Within the bound: "
+              "realised alert days over estimated, with a 95 percent cluster bootstrap interval over devices. Within the bound: "
               "share of days whose number of new flow types did not exceed the 90 percent order-statistic bound (defined from "
               "T = 9 on).\n")
     md.append(t.to_markdown(index=False, floatfmt=".3f") + "\n")
@@ -367,10 +367,10 @@ def fleet(md):
     ax.legend(loc="lower left", fontsize=7, handletextpad=0.1, borderaxespad=0.6)
     fig.subplots_adjust(wspace=0.42)
     save(fig, "fig_fleet")
-    md.append("## Figure: one list for all homes that run the same device model (12 homes)\n")
-    md.append("Left: a list is built from k homes and judged on a further home that runs the same device model (device models "
+    md.append("## Figure: one list for all homes that run the same product (12 homes)\n")
+    md.append("Left: a list is built from k homes and judged on a further home that runs the same product (products "
               "present in at least 8 homes, LAN peers reduced to one class so that rules carry over between homes). Right: new "
-              "flow types per device and day after the learning period, with a list per home and with one list for all homes.\n")
+              "flow types per device and day after the observation period, with a list per home and with one list for all homes.\n")
     t = c.rename(columns={"gran": "level", "k": "homes pooled", "type_cov_mean": "flow types covered (mean)",
                           "type_cov_med": "flow types covered (median)", "rec_cov_med": "flow records covered (median)",
                           "rec_cov_p10": "flow records covered (10th percentile)"})
@@ -406,7 +406,7 @@ def capture_length(md):
                handletextpad=0.3, columnspacing=1.6)
     save(fig, "fig_capture_length")
     md.append("## Figure: how long a capture must be before the primary metric can be evaluated (svc level in the figure, target 0.3)\n")
-    md.append("The first learning episode of every device is cut to its first active days. A device can be evaluated if GT-C "
+    md.append("The first observation episode of every device is cut to its first active days. A device can be evaluated if GT-C "
               "enforces early enough to leave 14 (or 7) further active days inside the cut capture. Devices: those whose trace is "
               "at least as long as the cut.\n")
     t = c[c.gran.isin(["port", "svc", "net"])].copy()
