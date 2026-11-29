@@ -14,7 +14,7 @@ rule and evaluates it on public traces. A single-site clinical field study is pl
 | Part | What it is |
 |---|---|
 | [`recorder/`](recorder/) | On-device anonymising recorder. It watches a mirror port, keeps connection metadata only, replaces every device identity by a keyed pseudonym before anything is written to disk, and stops by itself at the permitted number of recording days |
-| [`analysis/`](analysis/) | The frozen analysis: flow types, the Good-Turing estimate of tomorrow's unseen flow types, the stopping rule GT-C, the evaluation, and an independent re-implementation used as a cross-check |
+| [`analysis/`](analysis/) | The frozen analysis: flow types, the Good-Turing estimate of tomorrow's unseen flow types, the stopping rule GT-C, the evaluation, and a second program that recomputes the stopping tables as a cross-check |
 | [`docs/`](docs/) | The method as frozen before the clinical data exists, the site setup guide, the data sources, the platform selection |
 | [`paper/`](paper/) | Figure scripts and drafts |
 

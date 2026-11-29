@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
-"""Independent re-implementation of the frozen method (written from the method text in docs/method.md, not from gtlib/scores/eval_all).
-Plain Python sets and loops, no incidence matrices, no pandas rolling.
+"""Second program for the stopping tables of the frozen method. Plain Python sets and loops, no incidence matrices, no pandas rolling.
+It recomputes the enforcement days and the two exceedance shares of GT-C, of the chi-square limit alone, of the quiet streak and of
+the fixed windows at the port, svc and net levels for the horizon H. It starts from the same table of flow types per device and day
+(inc_day.parquet) and follows the conventions of the first implementation (gtlib.py, run_series3.py, scores.py): the first and the
+last active day are dropped and at least 10 days must remain, a new episode starts every 21 days, the errors of the estimate start
+with the third day, and the quiet streak has the same score. It therefore checks the computation of the rule and of the outcomes,
+not the preparation of the data. indep_compare.py compares its stopping table with the stored one. The second file it writes
+(next-day counts and estimates on the rows of the evaluation) is an intermediate file, not the calibration reported in the paper.
 Usage: indep.py <inc_day.parquet> <out_prefix> [H]"""
 import sys, math, collections, statistics
 import duckdb
