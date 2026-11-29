@@ -1,2 +1,220 @@
 \section{Results on public traces}
 \label{sec:public}
+
+Before the recording at the clinical site, the procedure was fixed and evaluated on public traces. They show
+how the rules behave on consumer devices, which are agentless too, with the limits listed in
+Section~\ref{sec:limits}.
+
+\subsection{Traces}
+\label{sec:traces}
+
+Table~\ref{tab:traces} lists the \ibe{n.traces} traces: residential traffic from \ibe{tr.homes.sites} homes
+\citep{pashamokhtari2023}, three laboratory traces from UNSW Sydney recorded in 2016 and 2025
+\citep{wannigama2025,sivanathan2026}, a laboratory trace from Deakin University \citep{pasquini2025}, and
+two long traces of household devices that keep only the transport and the port of flows to services outside
+the home, so that only the \level{port} level can be built \citep{azizi2026}. All hold consumer IoT devices.
+We use them as traffic records: flow types are counted per device and day, and no label of the data sets is
+used. The procedure was developed on the first two traces and frozen before the others were analysed. Two
+further data sets serve single checks: a one-week trace of the control network of a building automation
+system \citep{kabasele2019} and packet captures of \ibe{cic.devices} medical IoT devices in idle, active and
+power-on states \citep{dadkhah2024}.
+
+Deakin D-IoT holds only the packets that the devices sent, so the opener of a connection is known for TCP
+only, and it was recorded in batches that lie up to \ibe{tr.deakin.gap} days apart. Supplementary
+Section~\ref{S-sec:data} gives the details of every trace.
+
+\begin{table}
+\caption{Public traces. Devices: devices with at least 10 full active days. Days: recording days, for the 12
+homes summed over the homes (\ibe{tr.homes.sitedays.lo} to \ibe{tr.homes.sitedays.hi} per home). Partial
+days: recording days on which the capture covers less than 20 hours. The two ServTrace traces allow the
+\level{port} level only.}
+\label{tab:traces}
+\centering\footnotesize
+\input{generated/tab_traces}
+\end{table}
+
+\subsection{Does the estimate hold?}
+\label{sec:holds}
+
+Figure~\ref{fig:calibration} compares the number of new flow types that a device shows on a day with the
+estimate $Q_1/T$ of the day before. The median over devices of the ratio of realised to estimated new flow
+types is \ibe{r.cal.homes.lo} to \ibe{r.cal.homes.hi} in the 12 homes and \ibe{r.cal.unsw.lo} to
+\ibe{r.cal.unsw.hi} in UNSW 2016. Over the \ibe{n.cells} pairs of trace and level it is above 1 in
+\ibe{c.cal.over}, and in \ibe{c.cal.lo.over} of these the whole interval lies above 1: there the plain
+estimate is too low. Under Assumption E the estimate is conservative on average
+(Corollary~\ref{cor:conservative}), so a ratio above 1 says that the days are not exchangeable. A
+permutation test rejects exchangeable days for up to \ibe{r.ex.net.1.sig.hi}\% of the devices of a trace at
+the \level{net} level (Supplementary Table~\ref{S-tab:exch}). With the correction term of \gtc{} the median
+ratio is below 1 in every pair (\ibe{r.cal.corr.lo} to \ibe{r.cal.corr.hi}).
+
+In the control network the answer depends on the sampling unit, because the trace is too short for days.
+With units of six hours the pooled ratio is \ibe{r.hvac.6h.pool.lo} to \ibe{r.hvac.6h.pool.hi} over the three
+levels, with units of one hour \ibe{r.hvac.1h.pool.lo} to \ibe{r.hvac.1h.pool.hi}. The first expectation, a
+ratio near or below 1 in a control network, is therefore met only in part.
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{fig_calibration}
+\caption{Realised over estimated new flow types, median over devices with its 95\% interval, for the plain
+estimate and with the correction for change over time. First observation episode, $T\ge 7$.}
+\label{fig:calibration}
+\end{figure}
+
+\subsection{After enforcement}
+\label{sec:after}
+
+Table~\ref{tab:main} and Figure~\ref{fig:exceedance} give the outcome of the three rules at the target 0.3
+over the next 14 active days. \gtc{} enforces on a median day between \ibe{r.gtc.day.lo} and
+\ibe{r.gtc.day.hi}. The share of its enforced episodes whose alert-day rate then exceeds the target is
+\ibe{r.gtc.a.lo} to \ibe{r.gtc.a.hi}\% over the \ibe{n.cells} pairs of trace and level, and in
+\ibe{c.gtc.a.zero} of them no episode exceeds it. The second expectation, an exceedance below 10\%, holds in
+every pair.
+
+With a fixed window of 14 days, \ibe{r.f14.port.a.lo} to \ibe{r.f14.port.a.hi}\% of the enforced episodes
+exceed the target at the \level{port} level and up to \ibe{r.f14.svc.a.hi}\% at the \level{svc} level. At
+the \level{net} level the fixed window fails: \ibe{r.f14.net.a.lo} to \ibe{r.f14.net.a.hi}\% of the enforced
+episodes exceed the target. The third expectation holds. The quiet streak lies between the two rules
+(\ibe{r.qs.net.a.lo} to \ibe{r.qs.net.a.hi}\% at the \level{net} level). The price of \gtc{} is that it
+enforces fewer episodes inside the trace: \ibe{r.gtc.net.enf.lo} to \ibe{r.gtc.net.enf.hi}\% at the
+\level{net} level, against \ibe{r.f14.net.enf.lo} to \ibe{r.f14.net.enf.hi}\% for the fixed window.
+
+Three cautions belong to these numbers. First, several pairs rest on few devices (\ibe{r.gtc.dev.lo} to
+\ibe{r.gtc.dev.hi} devices with an enforced episode), so the table gives the exact upper limit for the share
+of devices with an episode above the target. It lies between \ibe{r.gtc.up.lo} and \ibe{r.gtc.up.hi}\%.
+Second, the alert-day metric assumes that every alert is examined and resolved on the day it is raised. If
+the list is never updated, \gtc{} exceeds the target in \ibe{r.gtc.s.lo} to \ibe{r.gtc.s.hi}\% of the
+enforced episodes and the fixed window in \ibe{r.f14.s.lo} to \ibe{r.f14.s.hi}\%. The difference between the
+two rules is then clear at the \level{net} level only (\ibe{r.gtc.net.s.lo} to \ibe{r.gtc.net.s.hi}\% against
+\ibe{r.f14.net.s.lo} to \ibe{r.f14.net.s.hi}\%). At the other levels the ranges overlap (\level{port}:
+\ibe{r.gtc.port.s.lo} to \ibe{r.gtc.port.s.hi}\% against \ibe{r.f14.port.s.lo} to \ibe{r.f14.port.s.hi}\%,
+\level{svc}: \ibe{r.gtc.svc.s.lo} to \ibe{r.gtc.svc.s.hi}\% against \ibe{r.f14.svc.s.lo} to
+\ibe{r.f14.svc.s.hi}\%), and in the 12 homes \gtc{} is the worse of the two (\ibe{m.homes.port.gtc.s1}\% against \ibe{m.homes.port.f14.s1}\% at the
+\level{port} level, \ibe{m.homes.svc.gtc.s1}\% against \ibe{m.homes.svc.f14.s1}\% at the \level{svc} level).
+The two rules do not enforce the same episodes, so this comparison is not paired. Third, the exceedance
+refers to the episodes that are enforced early enough to be followed for 14 active days.
+
+\begin{table}
+\caption{The three rules at the target 0.3, next 14 active days. Ep.: observation episodes. Enf.: episodes
+enforced (\%). Day: median enforcement day. Exceedance: enforced episodes whose alert-day rate exceeded the
+target (\%), with the 95\% interval where it has not collapsed to a point. Never: the same share if the list
+is never updated (\%). Dev.: devices with an episode above the target over devices with an enforced episode.
+Limit: exact upper limit for that share of devices (\%). The complete rows of all three rules are in
+Supplementary Table~\ref{S-tab:rules}.}
+\label{tab:main}
+\centering\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\input{generated/tab_main}
+\end{table}
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{fig_exceedance}
+\caption{Share of enforced episodes whose alert-day rate exceeded the target 0.3 in the next 14 active days,
+with 95\% intervals. The dashed line marks 10\%.}
+\label{fig:exceedance}
+\end{figure}
+
+\subsection{Which episodes does \gtc{} decline?}
+\label{sec:declined}
+
+The episodes that \gtc{} does not enforce are not a random loss. Had they been enforced on day 14,
+\ibe{r.pair.net.out.lo} to \ibe{r.pair.net.out.hi}\% of them would have exceeded the target in new flow types
+per day at the \level{net} level (\ibe{r.pair.net.outa.lo} to \ibe{r.pair.net.outa.hi}\% in alert days). Of
+the episodes that \gtc{} did enforce, \ibe{r.pair.net.in.lo} to \ibe{r.pair.net.in.hi}\% exceed it under the
+fixed window (Figure~\ref{fig:discrimination}). The rule separates the devices whose list is still growing
+from those whose list has settled, and this is the strongest result on the public traces. At the
+\level{port} and \level{svc} levels \gtc{} declines few episodes in some traces, as few as
+\ibe{r.pair.svc.nout.lo}, and those pairs carry little information (Supplementary Table~\ref{S-tab:pair}).
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{fig_discrimination}
+\caption{Enforcement on day 14, judged apart on the episodes that \gtc{} enforced and on those it did not:
+share of episodes whose rate of new flow types exceeded the target 0.3. $n$: episodes that \gtc{} did not
+enforce.}
+\label{fig:discrimination}
+\end{figure}
+
+\subsection{A quiet streak tuned in hindsight}
+\label{sec:streak}
+
+The quiet streak is the natural competitor of \gtc. To give it its best case we chose, for every trace and
+level and in hindsight, the streak length whose share of enforced episodes is closest to that of \gtc. In
+none of the \ibe{n.cells} pairs does the interval of the difference in alert-day exceedance exclude zero
+(Supplementary Table~\ref{S-tab:match}). In the exceedance of the rate of new flow types the interval
+excludes zero in favour of \gtc{} in \ibe{c.mt.t.gtc} pair and in favour of the quiet streak in
+\ibe{c.mt.t.qs}. We therefore do not claim that \gtc{} is better than a well-tuned quiet streak. The
+difference is practical. The matching length varies between \ibe{r.mt.days.lo} and \ibe{r.mt.days.hi} days
+over traces and levels and cannot be known in advance, while \gtc{} works with the one target. At the
+\level{net} level the median enforcement day of \gtc{} is also the earlier one in \ibe{c.mt.net.earlier} of
+\ibe{n.cells.net} traces, by up to \ibe{r.mt.net.lead.hi} days.
+
+\subsection{Alert days and the order-statistic bound}
+\label{sec:alertdays}
+
+The alert-day estimate $D(T)/T$ of Proposition~\ref{prop:alert} is close to what follows: the ratio of
+realised to estimated alert days is \ibe{r.ad.ratio.lo} to \ibe{r.ad.ratio.hi}
+(Figure~\ref{fig:alertday}). In the three UNSW traces it is above 1 in \ibe{c.ad.unsw.over} of
+\ibe{n.unsw.cells} pairs. Those traces violate Assumption E in part, and what carries \gtc{} there is its
+margin and its correction term, not the propositions. The 90\% bound of Proposition~\ref{prop:bound} holds on
+\ibe{r.ad.cover.lo} to \ibe{r.ad.cover.hi}\% of the days.
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{fig_alertday}
+\caption{Left: realised over estimated alert days, with 95\% intervals. Right: share of days whose number of
+new flow types stayed within the 90\% order-statistic bound.}
+\label{fig:alertday}
+\end{figure}
+
+\subsection{Sensitivity}
+\label{sec:sensitivity}
+
+Five analyses were defined in the dated note before they were run (Supplementary
+Section~\ref{S-sec:sens}). Without the partial recording days the alert-day exceedance of \gtc{} is
+\ibe{r.sv.partial.gtc.a.lo} to \ibe{r.sv.partial.gtc.a.hi}\%, with weekdays only \ibe{r.sv.wd5.gtc.a.lo} to
+\ibe{r.sv.wd5.gtc.a.hi}\% (Monday to Friday) and \ibe{r.sv.wd6.gtc.a.lo} to \ibe{r.sv.wd6.gtc.a.hi}\% (Monday
+to Saturday). A list of the flow types seen on at least three days has, at the \level{svc} level, a median
+of \ibe{r.mk.svc.3.share.lo} to \ibe{r.mk.svc.3.share.hi}\% of the size of the full list and an alert-day
+exceedance of at most \ibe{r.mk.svc.3.once.hi}\%. A version of the bound that is valid at every daily look
+enforces a median of \ibe{r.tu.daily.delay.lo} to \ibe{r.tu.daily.delay.hi} days later than \gtc, a weekly
+version \ibe{r.tu.weekly.delay.lo} to \ibe{r.tu.weekly.delay.hi} days later, and in the 12 homes, whose
+traces are short, the daily version enforces nothing in time to be evaluated. A bound that is valid at the
+stopping day therefore costs weeks of observation, which is why \gtc{} stays a decision rule with reported
+error rates.
+Finally, the second eight weeks of a trace, analysed as a new recording, repeat the first in the
+\ibe{n.hv.traces} traces that are long enough: the alert-day exceedance of \gtc{} is at most
+\ibe{r.hv.gtc.a1.hi}\% in the first part and \ibe{r.hv.gtc.a2.hi}\% in the second, and whether \gtc{}
+enforces a device in its first episode agrees between the parts for \ibe{r.hv.agree.lo} to
+\ibe{r.hv.agree.hi}\% of the devices.
+
+Horizons of 7 and 30 days, the targets 0.1 and 1.0 and four variants of the data preparation are in
+Supplementary Section~\ref{S-sec:tables}. At the target 0.1 \gtc{} cannot enforce before day 30, and its
+alert-day exceedance is \ibe{r.e01.gtc.a.lo} to \ibe{r.e01.gtc.a.hi}\%.
+
+\subsection{What this means for a recording}
+\label{sec:length}
+
+An episode can be judged only if 14 further active days follow its enforcement, so short captures cannot be
+evaluated: with 20 active days no device can (Figure~\ref{fig:length}). At the \level{svc} level
+\ibe{r.cl.svc.24.lo} to \ibe{r.cl.svc.24.hi}\% of the devices can be evaluated with 24 active days,
+\ibe{r.cl.svc.35.lo} to \ibe{r.cl.svc.35.hi}\% with 35 and \ibe{r.cl.svc.42.lo} to \ibe{r.cl.svc.42.hi}\%
+with 42. The recording at the site was planned accordingly.
+
+Two further observations bear on deployment. In the 12 homes, one list shared by all homes that run the same
+product lowers the rate of new flow types per device and day by a factor of \ibe{r.fl.red.lo} to
+\ibe{r.fl.red.hi}, depending on the level (Supplementary Table~\ref{S-tab:fleet}). And the state of a device
+matters. For the \ibe{cic.devices} medical IoT devices a list observed in the idle state alone blocks
+\ibe{cic.idle.svc.use.share}\% of the flows of user interaction and \ibe{cic.idle.svc.power.share}\% of the
+flows after power-on at the \level{svc} level. With active use in the observation these shares are
+\ibe{cic.active.svc.use.share1}\% and \ibe{cic.active.svc.power.share1}\%, while all flows of three reconnaissance
+scans stay blocked (Supplementary Table~\ref{S-tab:cic}). An observation period must therefore include the
+ordinary use of a device and at least one restart.
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{fig_capture_length}
+\caption{Share of devices whose first observation episode can be evaluated when the capture is cut to its
+first active days, \level{svc} level, target 0.3.}
+\label{fig:length}
+\end{figure}

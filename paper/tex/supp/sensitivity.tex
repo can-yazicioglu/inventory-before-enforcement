@@ -1,0 +1,90 @@
+\clearpage
+\section{Sensitivity analyses defined in advance}
+\label{sec:sens}
+
+The definition of each analysis of this section was written into the dated method note of the repository
+before the analysis was run on any trace. On the public traces all of them are exploratory. For the clinical
+data they are registered.
+
+\paragraph{Partial recording days and weekdays} In the first analysis the partial recording days of
+Table~\ref{tab:days} are removed for every device of the capture, and the procedure then runs unchanged on
+the remaining days. In the second the table of flow types per device and day is restricted to Monday to
+Friday, or to Monday to Saturday. $T$ then counts the retained days, and the horizon is the next 14 retained
+active days. The alert-day exceedance of \gtc{} is \ibe{r.sv.partial.gtc.a.lo} to
+\ibe{r.sv.partial.gtc.a.hi}\% without partial days, \ibe{r.sv.wd5.gtc.a.lo} to \ibe{r.sv.wd5.gtc.a.hi}\%
+from Monday to Friday and \ibe{r.sv.wd6.gtc.a.lo} to \ibe{r.sv.wd6.gtc.a.hi}\% from Monday to Saturday
+(Table~\ref{tab:sens}). That of fixed 14 days at the \level{net} level is \ibe{r.sv.partial.f14.net.a.lo}
+to \ibe{r.sv.partial.f14.net.a.hi}\%, \ibe{r.sv.wd5.f14.net.a.lo} to \ibe{r.sv.wd5.f14.net.a.hi}\% and
+\ibe{r.sv.wd6.f14.net.a.lo} to \ibe{r.sv.wd6.f14.net.a.hi}\% in the traces with at least 10 enforced
+episodes (Table~\ref{tab:sensf}).
+
+\stable[\scriptsize]{tab_s_sens_gtc}{tab:sens}{\gtc{} without partial recording days and on weekdays only.
+Ep.: observation episodes. Exc.: alert-day exceedance. Never: the same if the list is never updated.}
+
+\stable[\scriptsize]{tab_s_sens_f14}{tab:sensf}{Fixed 14 days without partial recording days and on
+weekdays only. Columns as in Table~\ref{tab:sens}.}
+
+\clearpage
+\paragraph{Lists of flow types seen on at least $k$ days} For every enforcement of the primary analysis and
+for $k=1,2,3$ the list $L_k$ holds the flow types that the device showed on at least $k$ of the first $T$
+days. $L_1$ is the list of the primary analysis. Alert days are counted in two ways: once (a day counts if a
+flow type outside $L_k$ appears for the first time since enforcement) and never updated (a day counts if any
+flow type outside $L_k$ appears). The enforcement day is not recomputed. The analysis prices a stricter list
+and does not propose a rule for it. At the \level{svc} level $L_3$ has a median of \ibe{r.mk.svc.3.share.lo}
+to \ibe{r.mk.svc.3.share.hi}\% of the size of $L_1$. Its alert-day exceedance is at most
+\ibe{r.mk.svc.3.once.hi}\% in the first counting. If the list is never updated the exceedance is
+\ibe{r.mk.svc.1.never.lo} to \ibe{r.mk.svc.1.never.hi}\% for $L_1$ and \ibe{r.mk.svc.3.never.lo} to
+\ibe{r.mk.svc.3.never.hi}\% for $L_3$ (Table~\ref{tab:mink}).
+
+\stable[\scriptsize]{tab_s_mink}{tab:mink}{Lists of the flow types seen on at least 1, 2 and 3 days, at the
+enforcement days of \gtc. Size: median number of flow types on the list. Share: median size relative to the
+list of at least 1 day. Once and Never: alert-day exceedance in the two countings. Records: flow records of
+the 14 days whose type is outside the list.}
+
+\paragraph{A bound that is valid at every look} \gtc{} compares a nominal 95\% bound with the target on
+every day, so the 95\% does not carry over to the day on which it enforces. In the daily version the 0.95
+quantile in the first term of $U(T)$ is replaced by the $1-\alpha_T$ quantile, with
+$\alpha_T=0.05/((T-6)(T-5))$ for $T=7,8,\dots$ These levels add up to 0.05 over all days. If $Q_1(T)$ were a
+Poisson count, the probability that the first term lies below the expected rate of the next day on any day
+would then be at most 0.05, also on the enforcement day. The weekly version looks on days 7, 14, 21 and so
+on, with $\alpha=0.05/(j(j+1))$ at the $j$-th look. Without a flow type seen exactly once the daily version
+cannot enforce before day 32 at the target 0.3 and the weekly version not before day 21. On the episodes
+that both enforce, the daily version enforces a median of \ibe{r.tu.daily.delay.lo} to
+\ibe{r.tu.daily.delay.hi} days later than \gtc{} and the weekly version \ibe{r.tu.weekly.delay.lo} to
+\ibe{r.tu.weekly.delay.hi} days later, in all traces but the 12 homes. There the daily version enforces no
+episode in time to be evaluated, and the weekly version \ibe{tu.03.homes.port.weekly.also} of
+\ibe{tu.03.homes.port.weekly.ep} at the \level{port} level. The alert-day exceedance of the weekly version
+is \ibe{r.tu.weekly.a.lo} to \ibe{r.tu.weekly.a.hi}\% (Table~\ref{tab:looks}).
+
+\stable[\scriptsize]{tab_s_looks}{tab:looks}{\gtc{} and the two versions of its bound that are valid at
+every look. Enf.: episodes enforced. Day: median enforcement day. Exc.: alert-day exceedance. Never: the
+same if the list is never updated. Delay: median number of days after \gtc{} on the episodes that both
+enforce.}
+
+\clearpage
+\paragraph{Replication within a trace} At the clinical site the second half of the recording will be
+analysed as if it were a new recording. The procedure was tried on the public traces that are long enough.
+Part 1 is days 1 to 56 from the first local day with records, part 2 days 57 to 112. A trace takes part if
+it has at least 98 days with records, and its part 2 must hold at least 42 of them. UNSW 2016 has
+\ibe{hv.unsw.port.gtc.days2} days with records in part 2 and is not analysed. In Deakin D-IoT part 1 holds
+\ibe{hv.deakin.port.gtc.days1} days with records, and no episode can be evaluated there. In the remaining
+\ibe{n.hv.traces} traces the alert-day exceedance of \gtc{} is at most \ibe{r.hv.gtc.a1.hi}\% in part 1 and
+\ibe{r.hv.gtc.a2.hi}\% in part 2, and that of fixed 14 days at the \level{net} level of UNSW 2025 v2 is
+\ibe{hv.unsw25v2.net.f14.a1}\% and \ibe{hv.unsw25v2.net.f14.a2}\% (Table~\ref{tab:halves}). Whether \gtc{}
+enforces a device in the first episode agrees between the parts for \ibe{r.hv.agree.lo} to
+\ibe{r.hv.agree.hi}\% of the devices. As a description of how a list ages, the list of the day on which
+\gtc{} enforced in part 1 was kept over part 2. If it is never updated, the mean share of alert days in part
+2 is \ibe{r.hv.never.lo} to \ibe{r.hv.never.hi}\%. If every new flow type alerts once, it is
+\ibe{r.hv.once.lo} to \ibe{r.hv.once.hi}\% (Table~\ref{tab:halvesdev}). Both parts come from the same
+devices, so this is a replication in time and not across institutions.
+
+\stable[\scriptsize]{tab_s_halves}{tab:halves}{Trial of the replication within a trace. Every cell gives
+part 1, then part 2. Episodes: observation episodes. Enforced: episodes enforced. Exceedance: alert-day
+exceedance. Never: the same if the list is never updated. Devices: devices with an enforced episode.
+Difference: exceedance of part 2 minus part 1 in percentage points on the devices present in both parts,
+with the interval of a paired bootstrap.}
+
+\stable[\footnotesize]{tab_s_halves_dev}{tab:halvesdev}{Left: devices present in both parts, by whether
+\gtc{} enforced them in the first observation episode of each part. Agree: both or neither. Right: the list
+of the enforcement day of part 1 kept over part 2, mean share of alert days if the list is never updated
+and if every new flow type alerts once.}

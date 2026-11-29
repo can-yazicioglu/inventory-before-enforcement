@@ -15,6 +15,7 @@ Standard library only. Values are read as exact decimals and rounded half up, so
 the platform, the Python version or any package.
 """
 import csv
+import datetime
 import os
 import re
 import sys
@@ -228,6 +229,9 @@ def numbers():
     put("tr.deakin.files", fmt(Decimal(len(files)), "n"), "deakin/summary.csv: number of rows")
     put("tr.deakin.flows", fmt(sum(dec(r["flows"]) for r in files), "n"), "deakin/summary.csv: sum of flows")
     put("tr.deakin.packets", fmt(sum(dec(r["packets"]) for r in files), "n"), "deakin/summary.csv: sum of packets")
+    starts = sorted(datetime.datetime.fromtimestamp(float(r["first_ts"]), datetime.timezone.utc).date() for r in files)
+    put("tr.deakin.gap", fmt(Decimal(max((b - a).days for a, b in zip(starts, starts[1:]))), "n"),
+        "deakin/summary.csv: most days between the dates (UTC) of the first packets of two consecutive files")
     put("n.cells", fmt(Decimal(len(CELLS)), "n"), "number of trace and level pairs in the stored tables")
     put("n.traces", fmt(Decimal(len(TRACES)), "n"), "number of traces in the stored tables")
 
@@ -313,6 +317,34 @@ def numbers():
                 put(f"cic.{lk}.{level}.{tk}.share1", fmt(blocked / flows, "p1"), f"{src}, blocked_flows / flows")
 
     summaries()
+    claims()
+
+
+def claims():
+    """Statements of the running text that are made in words, not in numbers. If the stored tables stop supporting
+    one of them, the script fails here and the sentence has to be rewritten."""
+    def val(key):
+        return Decimal(NUM[key][0].replace(",", "").replace("$-$", "-"))
+    must = [
+        ("the alert-day exceedance of GT-C is below 10 percent in every pair", val("r.gtc.a.hi") < 10),
+        ("fixed 14 days exceeds more often than GT-C at the net level in every trace",
+         val("r.f14.net.a.lo") > val("r.gtc.net.a.hi")),
+        ("with the correction term the median ratio is below 1 in every pair", val("r.cal.corr.hi") < 1),
+        ("list never updated: GT-C is below fixed 14 days at the net level", val("r.gtc.net.s.hi") < val("r.f14.net.s.lo")),
+        ("list never updated: GT-C is the worse rule in the 12 homes at the port and svc levels",
+         val("m.homes.port.gtc.s1") > val("m.homes.port.f14.s1") and val("m.homes.svc.gtc.s1") > val("m.homes.svc.f14.s1")),
+        ("no interval of the alert-day difference to the tuned quiet streak excludes zero",
+         val("c.mt.a.gtc") == 0 and val("c.mt.a.qs") == 0),
+        ("with 20 active days no device can be evaluated", val("r.cl.svc.20.hi") == 0),
+        ("the bound that is valid at every daily look enforces nothing in the 12 homes",
+         all(val(f"tu.03.homes.{g}.daily.enf") == 0 for g in LEVELS)),
+        ("GT-C does not enforce before day 30 at the target 0.1", val("r.e01.gtc.day.lo") >= 30),
+        ("all flows of the three scans are blocked at the svc level once active use was observed",
+         all(val(f"cic.active.svc.{t}.share1") == 100 for t in ("os", "ports", "vuln"))),
+    ]
+    failed = [text for text, holds in must if not holds]
+    if failed:
+        sys.exit("the stored tables no longer support these statements of the text:\n  " + "\n  ".join(failed))
 
 
 def cells(prefix_rel_col, levels=LEVELS, traces=None):
@@ -322,6 +354,22 @@ def cells(prefix_rel_col, levels=LEVELS, traces=None):
             for d, g in CELLS if g in levels and (traces is None or d in traces)]
 
 
+def count(key, flags, src):
+    put(key, fmt(Decimal(sum(1 for flag in flags if flag)), "n"), src)
+
+
+def col(name, column, pairs, **where):
+    """One column of a table that every trace has in its own directory, over trace and level pairs."""
+    return [dec(one(f"{DIR[d]}/tables/{name}", dataset=d, gran=g, **where)[column]) for d, g in pairs]
+
+
+def at(level):
+    return [(d, g) for d, g in CELLS if g == level]
+
+
+UNSW_CELLS = [(d, g) for d, g in CELLS if d in ("unsw", "unsw25v1", "unsw25v2")]
+
+
 def summaries():
     """Ranges and counts over several cells that the running text cites. Each is defined here and nowhere else."""
     su = "out/sensitivity_units.csv: primary"
@@ -329,11 +377,140 @@ def summaries():
         span(f"r.{rk}.a", cells((rule, "violA")), "p0", f"{su}, {rule}, violA over all cells")
         span(f"r.{rk}.s", cells((rule, "strict")), "p0", f"{su}, {rule}, strict over all cells")
         span(f"r.{rk}.t", cells((rule, "viol")), "p0", f"{su}, {rule}, viol over all cells")
+        span(f"r.{rk}.dev", cells((rule, "devices")), "n", f"{su}, {rule}, devices over all cells")
+        span(f"r.{rk}.day", cells((rule, "med_T")), "d", f"{su}, {rule}, med_T over all cells")
+        span(f"r.{rk}.up", cells((rule, "exact_upper_limit")), "p0", f"{su}, {rule}, exact_upper_limit over all cells")
+        count(f"c.{rk}.a.zero", [x == 0 for x in cells((rule, "violA"))], f"{su}, {rule}, cells with violA = 0")
         for g in LEVELS:
             span(f"r.{rk}.{g}.a", cells((rule, "violA"), (g,)), "p0", f"{su}, {rule}, violA at the {g} level")
             span(f"r.{rk}.{g}.s", cells((rule, "strict"), (g,)), "p0", f"{su}, {rule}, strict at the {g} level")
             span(f"r.{rk}.{g}.enf", cells((rule, "stopped"), (g,)), "p0", f"{su}, {rule}, stopped at the {g} level")
             span(f"r.{rk}.{g}.day", cells((rule, "med_T"), (g,)), "d", f"{su}, {rule}, med_T at the {g} level")
+    put("n.unsw.cells", fmt(Decimal(len(UNSW_CELLS)), "n"), "number of trace and level pairs of the three UNSW traces")
+    for g in LEVELS:
+        put(f"n.cells.{g}", fmt(Decimal(len(at(g))), "n"), f"number of traces with the {g} level")
+
+    # how well the estimate holds
+    ce = "calibration_explicit.csv"
+    med = col(ce, "dev_median", CELLS)
+    span("r.cal.med", med, "r2", f"{ce}: dev_median over all cells")
+    span("r.cal.corr", col(ce, "dev_median_corrected", CELLS), "r2", f"{ce}: dev_median_corrected over all cells")
+    count("c.cal.over", [x > 1 for x in med], f"{ce}: cells with dev_median above 1")
+    count("c.cal.lo.over", [x > 1 for x in col(ce, "dev_med_lo", CELLS)], f"{ce}: cells with dev_med_lo above 1")
+    count("c.cal.hi.under", [x < 1 for x in col(ce, "dev_med_hi", CELLS)], f"{ce}: cells with dev_med_hi below 1")
+    for name, group in (("homes", ("homes",)), ("unsw", ("unsw",)), ("unsw25", ("unsw25v1", "unsw25v2")),
+                        ("deakin", ("deakin",)), ("servtrace", PORT_ONLY)):
+        pairs = [(d, g) for d, g in CELLS if d in group]
+        span(f"r.cal.{name}", col(ce, "dev_median", pairs), "r2", f"{ce}: dev_median, {' and '.join(group)}")
+    hv = "out/hvac_calibration_explicit.csv"
+    for unit in ("6h", "1h"):
+        span(f"r.hvac.{unit}.pool", [dec(one(hv, unit=unit, gran=g)["pooled"]) for g in LEVELS], "r2",
+             f"{hv}: unit {unit}, pooled over the levels")
+        span(f"r.hvac.{unit}.corr", [dec(one(hv, unit=unit, gran=g)["pooled_corrected"]) for g in LEVELS], "r2",
+             f"{hv}: unit {unit}, pooled_corrected over the levels")
+    for block in ("1", "7"):
+        for g in LEVELS:
+            rows = [one(multi("exchangeability.csv", d), dataset=d, gran=g, block=block) for d, _ in at(g)]
+            span(f"r.ex.{g}.{block}.sig", [dec(r["sig05"]) for r in rows], "p0",
+                 f"exchangeability.csv: sig05 at the {g} level, blocks of {block}")
+            span(f"r.ex.{g}.{block}.ratio", [dec(r["excess"]) for r in rows], "r2",
+                 f"exchangeability.csv: excess at the {g} level, blocks of {block}")
+
+    # alert days
+    ad = "alertday.csv"
+    ratio = col(ad, "ratio_alert", CELLS)
+    span("r.ad.ratio", ratio, "r2", f"{ad}: ratio_alert over all cells")
+    span("r.ad.cover", col(ad, "conf90_cover", CELLS), "p0", f"{ad}: conf90_cover over all cells")
+    count("c.ad.unsw.over", [x > 1 for x in col(ad, "ratio_alert", UNSW_CELLS)],
+          f"{ad}: cells of the three UNSW traces with ratio_alert above 1")
+    count("c.ad.lo.over", [x > 1 for x in col(ad, "ra_lo", CELLS)], f"{ad}: cells with ra_lo above 1")
+    count("c.ad.cover.under", [x < Decimal("0.9") for x in col(ad, "conf90_cover", CELLS)],
+          f"{ad}: cells with conf90_cover below 0.9")
+
+    # fixed 14 days, apart on the episodes that GT-C enforced and on those it did not
+    pr = "paired_gtc_fixed14.csv"
+    for g in LEVELS:
+        span(f"r.pair.{g}.out", col(pr, "fixed14_viol_where_gtc_refused", at(g)), "p0", f"{pr}: fixed14_viol_where_gtc_refused, {g}")
+        span(f"r.pair.{g}.outa", col(pr, "fixed14_violA_where_gtc_refused", at(g)), "p0", f"{pr}: fixed14_violA_where_gtc_refused, {g}")
+        span(f"r.pair.{g}.in", col(pr, "fixed14_viol_where_gtc_certified", at(g)), "p0", f"{pr}: fixed14_viol_where_gtc_certified, {g}")
+        span(f"r.pair.{g}.nout", col(pr, "n_refused", at(g)), "n", f"{pr}: n_refused, {g}")
+
+    # quiet streak tuned to the share of GT-C
+    ms = "matched_streak.csv"
+    rows = {(d, g): one(multi(ms, d), dataset=d, gran=g) for d, g in CELLS}
+    span("r.mt.days", [dec(r["streak_days"]) for r in rows.values()], "n", f"{ms}: streak_days over all cells")
+    for (d, g), r in rows.items():
+        put(f"mt.{d}.{g}.lead", fmt(dec(r["streak_medT"]) - dec(r["gtc_medT"]), "d"), f"{multi(ms, d)}: {d}, {g}, streak_medT - gtc_medT")
+    for g in LEVELS:
+        lead = [dec(rows[c]["streak_medT"]) - dec(rows[c]["gtc_medT"]) for c in at(g)]
+        span(f"r.mt.{g}.lead", lead, "d", f"{ms}: streak_medT - gtc_medT at the {g} level")
+        count(f"c.mt.{g}.earlier", [x > 0 for x in lead], f"{ms}: cells at the {g} level in which GT-C enforces earlier")
+    for key, lo, hi in (("a", "diffA_lo", "diffA_hi"), ("t", "diff_lo", "diff_hi")):
+        count(f"c.mt.{key}.gtc", [dec(r[lo]) > 0 for r in rows.values()], f"{ms}: cells with {lo} above 0 (in favour of GT-C)")
+        count(f"c.mt.{key}.qs", [dec(r[hi]) < 0 for r in rows.values()], f"{ms}: cells with {hi} below 0 (in favour of the quiet streak)")
+
+    # how long a capture must be
+    for units in ("20", "24", "28", "35", "42"):
+        values = [dec(r["evaluable_H14"]) for d, g in at("svc") for r in select(multi("capture_length.csv", d), dataset=d, gran=g, units=units)]
+        span(f"r.cl.svc.{units}", values, "p0", f"capture_length.csv: evaluable_H14 at the svc level, {units} active days")
+        put(f"n.cl.svc.{units}", fmt(Decimal(len(values)), "n"), f"capture_length.csv: traces with a row for {units} active days at the svc level")
+
+    # one list for all homes
+    span("r.fl.red", [dec(r["reduction"]) for r in table("v3/res_base/tables/fleet_vs_solo.csv")], "r1",
+         "v3/res_base/tables/fleet_vs_solo.csv: reduction over the levels")
+
+    # sensitivity analyses
+    sens = "out/sensitivity_units.csv"
+    for variant, key in (("partial20", "partial"), ("wd5", "wd5"), ("wd6", "wd6")):
+        rows = [one(sens, variant=variant, dataset=d, gran=g, rule="GT-C") for d, g in CELLS]
+        span(f"r.sv.{key}.gtc.a", [dec(r["violA"]) for r in rows], "p0", f"{sens}: {variant}, GT-C, violA over all cells")
+        rows = [one(sens, variant=variant, dataset=d, gran="net", rule="fixed 14") for d, _ in at("net")]
+        span(f"r.sv.{key}.f14.net.a", [dec(r["violA"]) for r in rows if dec(r["stops"]) >= 10], "p0",
+             f"{sens}: {variant}, fixed 14, violA at the net level, cells with at least 10 enforcements")
+    mk = "min_k.csv"
+    for k in ("1", "3"):
+        span(f"r.mk.svc.{k}.once", col(mk, "exceed_once", at("svc"), rule="GT-C", k=k), "p0", f"{mk}: GT-C, k = {k}, exceed_once at the svc level")
+        span(f"r.mk.svc.{k}.never", col(mk, "exceed_never", at("svc"), rule="GT-C", k=k), "p0", f"{mk}: GT-C, k = {k}, exceed_never at the svc level")
+        span(f"r.mk.svc.{k}.share", col(mk, "list_share", at("svc"), rule="GT-C", k=k), "p0", f"{mk}: GT-C, k = {k}, list_share at the svc level")
+    tu = "time_uniform.csv"
+    for name, rule in (("daily", "GT-C every look, daily"), ("weekly", "GT-C every look, weekly")):
+        rows = [one(f"{DIR[d]}/tables/{tu}", dataset=d, gran=g, eps="0.3", rule=rule) for d, g in CELLS]
+        long = [r for r, (d, g) in zip(rows, CELLS) if d != "homes"]
+        span(f"r.tu.{name}.delay", [dec(r["med_delay"]) for r in long], "d", f"{tu}: target 0.3, {rule}, med_delay, all traces but the 12 homes")
+        span(f"r.tu.{name}.a", [dec(r["exceed_once"]) for r in rows], "p0", f"{tu}: target 0.3, {rule}, exceed_once over all cells")
+        span(f"r.tu.{name}.enf", [dec(r["stopped"]) for r in long], "p0", f"{tu}: target 0.3, {rule}, stopped, all traces but the 12 homes")
+    for e in ("0.1", "1.0"):
+        rows = [one(f"{DIR[d]}/tables/{tu}", dataset=d, gran=g, eps=e, rule="GT-C") for d, g in CELLS]
+        key = e.replace(".", "")
+        span(f"r.e{key}.gtc.a", [dec(r["exceed_once"]) for r in rows], "p0", f"{tu}: target {e}, GT-C, exceed_once over all cells")
+        span(f"r.e{key}.gtc.t", [dec(r["exceed_types"]) for r in rows], "p0", f"{tu}: target {e}, GT-C, exceed_types over all cells")
+        span(f"r.e{key}.gtc.day", [dec(r["med_T"]) for r in rows], "d", f"{tu}: target {e}, GT-C, med_T over all cells")
+        span(f"r.e{key}.gtc.enf", [dec(r["stopped"]) for r in rows], "p0", f"{tu}: target {e}, GT-C, stopped over all cells")
+    for h in ("7", "30"):
+        seq = f"sequential_H{h}.csv"
+        pairs = [(d, g) for d, g in CELLS if os.path.exists(os.path.join(PUB, DIR[d], "tables", seq))]
+        put(f"n.h{h}.cells", fmt(Decimal(len(pairs)), "n"), f"{seq}: number of trace and level pairs")
+        for rule, rk, _ in RULES:
+            span(f"r.h{h}.{rk}.a", col(seq, "violA", pairs, eps="0.3", rule=rule), "p0", f"{seq}: target 0.3, {rule}, violA over all cells")
+        net = [c for c in pairs if c[1] == "net"]
+        span(f"r.h{h}.f14.net.a", col(seq, "violA", net, eps="0.3", rule="fixed 14"), "p0", f"{seq}: target 0.3, fixed 14, violA at the net level")
+    for name in ("keep", "prefix", "strict", "utc"):
+        rel = f"v3/res_{name}/tables/sequential_H14.csv"
+        pairs = [(d, g) for d, g in CELLS if d in ("homes", "unsw")]
+        span(f"r.var.{name}.gtc.a", [dec(one(rel, dataset=d, gran=g, eps="0.3", rule="GT-C")["violA"]) for d, g in pairs], "p0",
+             f"{rel}: target 0.3, GT-C, violA over the cells of the 12 homes and UNSW 2016")
+        span(f"r.var.{name}.f14.net.a", [dec(one(rel, dataset=d, gran="net", eps="0.3", rule="fixed 14")["violA"]) for d in ("homes", "unsw")], "p0",
+             f"{rel}: target 0.3, fixed 14, violA at the net level")
+    # the trial of the replication within a trace
+    hv = "out/halves_table.csv"
+    done = [r for r in table(hv) if r["status"] == "analysed" and r["rule"] == "GT-C"]
+    put("n.hv.traces", fmt(Decimal(len({r["dataset"] for r in done})), "n"), f"{hv}: traces with status analysed")
+    span("r.hv.gtc.a1", [dec(r["violA1"]) for r in done], "p1", f"{hv}: GT-C, violA1 over the analysed cells")
+    span("r.hv.gtc.a2", [dec(r["violA2"]) for r in done], "p1", f"{hv}: GT-C, violA2 over the analysed cells")
+    span("r.hv.agree", [dec(r["agree"]) for r in table("out/halves_devices.csv")], "p0", "out/halves_devices.csv: agree over the analysed cells")
+    age = table("out/halves_ageing.csv")
+    span("r.hv.never", [dec(r["never_rate_mean"]) for r in age], "p0", "out/halves_ageing.csv: never_rate_mean over the analysed cells")
+    span("r.hv.once", [dec(r["once_rate_mean"]) for r in age], "p0", "out/halves_ageing.csv: once_rate_mean over the analysed cells")
 
 
 # ---------------------------------------------------------------- tables
@@ -381,10 +558,9 @@ def tab_traces():
         sites = select(cov, dataset=d)
         first, last = min(r["first_day"] for r in sites), max(r["last_day"] for r in sites)
         rows.append([name, f"{month_year(first, True)} to {month_year(last, True)}", NUM[f"tr.{d}.dev"][0],
-                     NUM[f"tr.{d}.days"][0], NUM[f"tr.{d}.partial"][0], NUM[f"tr.{d}.devdays"][0],
-                     "\\level{port}" if d in PORT_ONLY else "\\level{port}, \\level{svc}, \\level{net}"])
-    head = ["Trace & Recorded & Devices & Recording days & Partial days & Device-days & Levels \\\\"]
-    return tabular("@{}llrrrrl@{}", head, [rows])
+                     NUM[f"tr.{d}.days"][0], NUM[f"tr.{d}.partial"][0], NUM[f"tr.{d}.devdays"][0]])
+    head = ["Trace & Recorded & Devices & Days & Partial days & Device-days \\\\"]
+    return tabular("@{}llrrrr@{}", head, [rows])
 
 
 def tab_main():
@@ -416,12 +592,277 @@ def tab_s_rules():
                         cell(r, "strict", "p1"), f"{cell(r, 'devices_exceeding', 'n')}/{cell(r, 'devices', 'n')}",
                         cell(r, "exact_upper_limit", "p1")])
         return out
-    head = ["Level & Trace & Rule & Episodes & Enforced & Day & Alert-day exceedance & Type rate & Never updated "
-            "& Devices & Limit \\\\"]
+    head = ["Level & Trace & Rule & Ep. & Enf. & Day & Exceedance & Type rate & Never & Dev. & Limit \\\\"]
     return tabular("@{}lllrrrlrrrr@{}", head, by_level(rows))
 
 
-TABLES = {"tab_traces.tex": tab_traces, "tab_main.tex": tab_main, "tab_s_rules.tex": tab_s_rules}
+def per_trace(name, d, g, **where):
+    return one(f"{DIR[d]}/tables/{name}", dataset=d, gran=g, **where)
+
+
+def over(row, exc="devices_exceeding", dev="devices"):
+    """Devices above the target over devices with an enforcement."""
+    return "--" if dec(row[exc]) is None else f"{cell(row, exc, 'n')}/{cell(row, dev, 'n')}"
+
+
+def tab_s_targets():
+    def rows(d, g):
+        a, b = (per_trace("time_uniform.csv", d, g, eps=e, rule="GT-C") for e in ("0.1", "1.0"))
+        return [[NAME[d], cell(a, "episodes", "n"), cell(a, "stopped", "p0"), cell(a, "med_T", "d"),
+                 interval(a, "exceed_once", "exceed_once_lo", "exceed_once_hi"), cell(a, "exceed_types", "p1"),
+                 cell(a, "exceed_never", "p1"), over(a), cell(a, "exact_upper_limit", "p0"),
+                 cell(b, "stopped", "p0"), cell(b, "med_T", "d"), cell(b, "exceed_types", "p1")]]
+    head = [" & & & \\multicolumn{7}{c}{Target 0.1} & \\multicolumn{3}{c}{Target 1.0} \\\\",
+            "\\cmidrule(lr){4-10}\\cmidrule(l){11-13}",
+            "Level & Trace & Ep. & Enf. & Day & Alert-day exc. & Type rate & Never & Dev. & Limit & Enf. & Day & Type rate \\\\"]
+    return tabular("@{}llrrrlrrrrrrr@{}", head, by_level(rows))
+
+
+def tab_s_horizons():
+    def rows(d, g):
+        out = [NAME[d]]
+        for h in ("7", "30"):
+            rel = f"{DIR[d]}/tables/sequential_H{h}.csv"
+            for rule, _, _ in RULES:
+                if os.path.exists(os.path.join(PUB, rel)):
+                    out.append(cell(one(rel, dataset=d, gran=g, eps="0.3", rule=rule), "violA", "p1"))
+                else:
+                    out.append("--")
+        return [out]
+    head = [" & & \\multicolumn{3}{c}{Next 7 active days} & \\multicolumn{3}{c}{Next 30 active days} \\\\",
+            "\\cmidrule(lr){3-5}\\cmidrule(l){6-8}",
+            "Level & Trace & \\gtc & Quiet streak & Fixed 14 & \\gtc & Quiet streak & Fixed 14 \\\\"]
+    return tabular("@{}llrrrrrr@{}", head, by_level(rows))
+
+
+def tab_s_cal():
+    def rows(d, g):
+        r = per_trace("calibration_explicit.csv", d, g)
+        return [[NAME[d], cell(r, "devices", "n"), cell(r, "dev_with_pred", "n"),
+                 interval(r, "dev_median", "dev_med_lo", "dev_med_hi", "r2"), cell(r, "dev_median_corrected", "r2"),
+                 interval(r, "pooled", "pooled_lo", "pooled_hi", "r2"), cell(r, "share_dev_over1", "p0")]]
+    head = ["Level & Trace & Devices & Est. $>0$ & Median ratio & Corrected & Pooled ratio & Above 1 \\\\"]
+    return tabular("@{}llrrlrlr@{}", head, by_level(rows))
+
+
+def tab_s_hvac():
+    rel = "out/hvac_calibration_explicit.csv"
+    groups = []
+    for unit, name in (("6h", "6 hours"), ("1h", "1 hour")):
+        rows = []
+        for g in LEVELS:
+            r = one(rel, unit=unit, gran=g)
+            rows.append([name if g == LEVELS[0] else "", f"\\level{{{g}}}", cell(r, "devices", "n"), cell(r, "dev_with_pred", "n"),
+                         cell(r, "new_types", "n"), interval(r, "pooled", "pooled_lo", "pooled_hi", "r2"),
+                         cell(r, "pooled_corrected", "r2")])
+        groups.append(rows)
+    head = ["Unit & Level & Devices & Est. $>0$ & New types & Pooled ratio & Corrected \\\\"]
+    return tabular("@{}llrrrlr@{}", head, groups)
+
+
+def tab_s_exch():
+    def rows(d, g):
+        a, b = (one(multi("exchangeability.csv", d), dataset=d, gran=g, block=k) for k in ("1", "7"))
+        return [[NAME[d], cell(a, "devices", "n"), cell(a, "excess", "r2"), cell(a, "sig05", "p0"),
+                 cell(b, "devices", "n"), cell(b, "excess", "r2"), cell(b, "sig05", "p0")]]
+    head = [" & & \\multicolumn{3}{c}{Days permuted} & \\multicolumn{3}{c}{Weeks permuted} \\\\",
+            "\\cmidrule(lr){3-5}\\cmidrule(l){6-8}",
+            "Level & Trace & Devices & Ratio & Rejected & Devices & Ratio & Rejected \\\\"]
+    return tabular("@{}llrrrrrr@{}", head, by_level(rows))
+
+
+def tab_s_alert():
+    def rows(d, g):
+        r = per_trace("alertday.csv", d, g)
+        return [[NAME[d], cell(r, "devices", "n"), cell(r, "alert_rate", "p1"), cell(r, "pred_alert", "p1"),
+                 interval(r, "ratio_alert", "ra_lo", "ra_hi", "r2"), cell(r, "conf90_cover", "p1")]]
+    head = ["Level & Trace & Devices & Realised & Estimated & Ratio & Within the bound \\\\"]
+    return tabular("@{}llrrrlr@{}", head, by_level(rows))
+
+
+def tab_s_pair():
+    def rows(d, g):
+        r = per_trace("paired_gtc_fixed14.csv", d, g)
+        return [[NAME[d], cell(r, "episodes", "n"), cell(r, "both", "n"), cell(r, "fixed14_viol_where_gtc_certified", "p1"),
+                 cell(r, "gtc_viol_same", "p1"), cell(r, "n_refused", "n"), cell(r, "fixed14_viol_where_gtc_refused", "p1"),
+                 cell(r, "fixed14_violA_where_gtc_refused", "p1")]]
+    head = [" & & & \\multicolumn{3}{c}{Enforced by both} & \\multicolumn{3}{c}{Not enforced by \\gtc} \\\\",
+            "\\cmidrule(lr){4-6}\\cmidrule(l){7-9}",
+            "Level & Trace & Ep. & $n$ & Fixed 14 & \\gtc & $n$ & Fixed 14 & Alert days \\\\"]
+    return tabular("@{}llrrrrrrr@{}", head, by_level(rows))
+
+
+def tab_s_match():
+    def rows(d, g):
+        r = one(multi("matched_streak.csv", d), dataset=d, gran=g)
+        return [[NAME[d], cell(r, "streak_days", "n"), cell(r, "gtc_cert", "p0"), cell(r, "streak_cert", "p0"),
+                 cell(r, "gtc_medT", "d"), cell(r, "streak_medT", "d"), interval(r, "diff_viol", "diff_lo", "diff_hi"),
+                 interval(r, "diffA_viol", "diffA_lo", "diffA_hi")]]
+    head = [" & & & \\multicolumn{2}{c}{Enforced} & \\multicolumn{2}{c}{Day} & \\multicolumn{2}{c}{Quiet streak minus \\gtc} \\\\",
+            "\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}\\cmidrule(l){8-9}",
+            "Level & Trace & Length & \\gtc & Streak & \\gtc & Streak & Type rate & Alert days \\\\"]
+    return tabular("@{}llrrrrrll@{}", head, by_level(rows))
+
+
+def tab_s_length():
+    units = ("20", "24", "28", "35", "42")
+
+    def rows(d, g):
+        out = [NAME[d]]
+        for u in units:
+            hit = select(multi("capture_length.csv", d), dataset=d, gran=g, units=u)
+            out.append(f"{cell(hit[0], 'evaluable_H14', 'p0')} ({cell(hit[0], 'devices', 'n')})" if hit else "--")
+        return [out]
+    head = ["Level & Trace & " + " & ".join(f"{u} days" for u in units) + " \\\\"]
+    return tabular("@{}llrrrrr@{}", head, by_level(rows))
+
+
+def tab_s_sens(rule):
+    su = "out/sensitivity_units.csv"
+
+    def rows(d, g):
+        out = [NAME[d]]
+        for variant in ("primary", "partial20", "wd5", "wd6"):
+            r = one(su, variant=variant, dataset=d, gran=g, rule=rule)
+            out += [cell(r, "episodes", "n"), cell(r, "violA", "p1"), cell(r, "strict", "p1")]
+        return [out]
+    head = [" & & \\multicolumn{3}{c}{Primary} & \\multicolumn{3}{c}{No partial days} & \\multicolumn{3}{c}{Monday to Friday}"
+            " & \\multicolumn{3}{c}{Monday to Saturday} \\\\",
+            "\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}\\cmidrule(lr){9-11}\\cmidrule(l){12-14}",
+            "Level & Trace" + " & Ep. & Exc. & Never" * 4 + " \\\\"]
+    return tabular("@{}ll" + "r" * 12 + "@{}", head, by_level(rows))
+
+
+def tab_s_days():
+    su = "out/sensitivity_units.csv"
+    rows = []
+    for d, name, _ in TRACES:
+        r = {v: one(su, variant=v, dataset=d, gran="port", rule="GT-C") for v in ("primary", "partial20", "wd5", "wd6")}
+        rows.append([name, cell(r["primary"], "days", "n")] + [cell(r[v], "days_removed", "n") for v in ("partial20", "wd5", "wd6")])
+    head = ["Trace & Recording days & Partial days & Not Monday to Friday & Not Monday to Saturday \\\\"]
+    return tabular("@{}lrrrr@{}", head, [rows])
+
+
+def tab_s_mink():
+    def rows(d, g):
+        r = {k: per_trace("min_k.csv", d, g, rule="GT-C", k=k) for k in "123"}
+        return [[NAME[d], cell(r["1"], "med_list_size", "d"), cell(r["1"], "exceed_once", "p1"), cell(r["1"], "exceed_never", "p1"),
+                 cell(r["2"], "list_share", "p0"), cell(r["2"], "exceed_once", "p1"), cell(r["2"], "exceed_never", "p1"),
+                 cell(r["3"], "list_share", "p0"), cell(r["3"], "exceed_once", "p1"), cell(r["3"], "exceed_never", "p1"),
+                 cell(r["3"], "blocked_pct_pooled", "r1")]]
+    head = [" & & \\multicolumn{3}{c}{At least 1 day} & \\multicolumn{3}{c}{At least 2 days} & \\multicolumn{4}{c}{At least 3 days} \\\\",
+            "\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}\\cmidrule(l){9-12}",
+            "Level & Trace & Size & Once & Never & Share & Once & Never & Share & Once & Never & Records \\\\"]
+    return tabular("@{}ll" + "r" * 10 + "@{}", head, by_level(rows))
+
+
+def tab_s_looks():
+    names = (("GT-C", ("stopped", "med_T")), ("GT-C every look, daily", None), ("GT-C every look, weekly", None))
+
+    def rows(d, g):
+        out = [NAME[d]]
+        for rule, cols in names:
+            r = per_trace("time_uniform.csv", d, g, eps="0.3", rule=rule)
+            out += [cell(r, "stopped", "p0"), cell(r, "med_T", "d")]
+            if cols is None:
+                out += [cell(r, "exceed_once", "p1"), cell(r, "exceed_never", "p1"), cell(r, "med_delay", "d")]
+        return [out]
+    head = [" & & \\multicolumn{2}{c}{\\gtc} & \\multicolumn{5}{c}{Valid at every daily look} & \\multicolumn{5}{c}{Valid at every weekly look} \\\\",
+            "\\cmidrule(lr){3-4}\\cmidrule(lr){5-9}\\cmidrule(l){10-14}",
+            "Level & Trace & Enf. & Day" + " & Enf. & Day & Exc. & Never & Delay" * 2 + " \\\\"]
+    return tabular("@{}ll" + "r" * 12 + "@{}", head, by_level(rows))
+
+
+def tab_s_halves():
+    rel = "out/halves_table.csv"
+    groups = []
+    for d, name, _ in TRACES:
+        rows = []
+        for g in LEVELS:
+            for i, (rule, _, rname) in enumerate(RULES):
+                hit = [r for r in select(rel, dataset=d, gran=g, rule=rule) if r["status"] == "analysed"]
+                if hit:
+                    r = hit[0]
+                    rows.append([name if not rows else "", f"\\level{{{g}}}" if i == 0 else "", rname,
+                                 f"{cell(r, 'episodes1', 'n')}, {cell(r, 'episodes2', 'n')}",
+                                 f"{cell(r, 'stopped1', 'p0')}, {cell(r, 'stopped2', 'p0')}",
+                                 f"{cell(r, 'violA1', 'p1')}, {cell(r, 'violA2', 'p1')}",
+                                 f"{cell(r, 'strict1', 'p1')}, {cell(r, 'strict2', 'p1')}",
+                                 f"{cell(r, 'devices1', 'n')}, {cell(r, 'devices2', 'n')}",
+                                 interval(r, "diffA", "diffA_lo", "diffA_hi")])
+        if rows:
+            groups.append(rows)
+    head = ["Trace & Level & Rule & Episodes & Enforced & Exceedance & Never & Devices & Difference \\\\"]
+    return tabular("@{}lllrrrrrl@{}", head, groups)
+
+
+def tab_s_halves_dev():
+    rows = []
+    for r in table("out/halves_devices.csv"):
+        age = one("out/halves_ageing.csv", dataset=r["dataset"], gran=r["gran"])
+        rows.append([NAME[r["dataset"]], f"\\level{{{r['gran']}}}", cell(r, "devices", "n"), cell(r, "both", "n"),
+                     cell(r, "only_part1", "n"), cell(r, "only_part2", "n"), cell(r, "neither", "n"), cell(r, "agree", "p0"),
+                     cell(age, "devices", "n"), cell(age, "never_rate_mean", "p1"), cell(age, "once_rate_mean", "p1")])
+    head = [" & & \\multicolumn{6}{c}{Enforced by \\gtc{} in the first episode} & \\multicolumn{3}{c}{List of part 1 in part 2} \\\\",
+            "\\cmidrule(lr){3-8}\\cmidrule(l){9-11}",
+            "Trace & Level & Devices & Both & Part 1 only & Part 2 only & Neither & Agree & Devices & Never & Once \\\\"]
+    return tabular("@{}llrrrrrrrrr@{}", head, [rows])
+
+
+def tab_s_variants():
+    names = ("base", "keep", "prefix", "strict", "utc")
+    groups = []
+    for d in ("homes", "unsw"):
+        rows = []
+        for g in LEVELS:
+            out = [NAME[d] if g == LEVELS[0] else "", f"\\level{{{g}}}"]
+            for rule in ("GT-C", "fixed 14"):
+                for name in names:
+                    r = one(f"v3/res_{name}/tables/sequential_H14.csv", dataset=d, gran=g, eps="0.3", rule=rule)
+                    out.append(cell(r, "violA", "p1"))
+            rows.append(out)
+        groups.append(rows)
+    head = [" & & \\multicolumn{5}{c}{\\gtc} & \\multicolumn{5}{c}{Fixed 14 days} \\\\",
+            "\\cmidrule(lr){3-7}\\cmidrule(l){8-12}",
+            "Trace & Level" + " & Primary & None & Week 1 & Strict & UTC" * 2 + " \\\\"]
+    return tabular("@{}ll" + "r" * 10 + "@{}", head, groups)
+
+
+def tab_s_fleet():
+    rows = [[f"\\level{{{r['gran']}}}", cell(r, "device_homes", "n"), cell(r, "solo", "r2"), cell(r, "fleet", "r2"),
+             cell(r, "reduction", "r1"), cell(r, "solo_alert", "p1"), cell(r, "fleet_alert", "p1")]
+            for g in ("port", "net", "host") for r in select("v3/res_base/tables/fleet_vs_solo.csv", gran=g)]
+    head = [" & & \\multicolumn{3}{c}{New flow types per day} & \\multicolumn{2}{c}{Alert days} \\\\",
+            "\\cmidrule(lr){3-5}\\cmidrule(l){6-7}",
+            "Level & Devices & Own list & Shared list & Factor & Own list & Shared list \\\\"]
+    return tabular("@{}lrrrrrr@{}", head, [rows])
+
+
+def tab_s_cic():
+    rel = "cic/out/cic_eval.csv"
+    labels = {"idle": "idle", "idle+active": "idle and active", "idle+active+train": "idle, active and benign"}
+    groups = []
+    for learn, label in labels.items():
+        rows = []
+        for level in ("port", "svc", "net", "host"):
+            out = [label if not rows else "", f"\\level{{{level}}}"]
+            for test in CIC_TEST:
+                hit = select(rel, learn=learn, level=level, test=test)
+                out.append(fmt(sum(dec(r["blocked_flows"]) for r in hit) / sum(dec(r["flows"]) for r in hit), "p1"))
+            rows.append(out)
+        groups.append(rows)
+    head = ["Observed states & Level & Interaction & Power-on & OS scan & Port scan & Vulnerability scan \\\\"]
+    return tabular("@{}llrrrrr@{}", head, groups)
+
+
+TABLES = {"tab_traces.tex": tab_traces, "tab_main.tex": tab_main, "tab_s_rules.tex": tab_s_rules,
+          "tab_s_targets.tex": tab_s_targets, "tab_s_horizons.tex": tab_s_horizons, "tab_s_cal.tex": tab_s_cal,
+          "tab_s_hvac.tex": tab_s_hvac, "tab_s_exch.tex": tab_s_exch, "tab_s_alert.tex": tab_s_alert,
+          "tab_s_pair.tex": tab_s_pair, "tab_s_match.tex": tab_s_match, "tab_s_length.tex": tab_s_length,
+          "tab_s_sens_gtc.tex": lambda: tab_s_sens("GT-C"), "tab_s_sens_f14.tex": lambda: tab_s_sens("fixed 14"),
+          "tab_s_days.tex": tab_s_days, "tab_s_mink.tex": tab_s_mink, "tab_s_looks.tex": tab_s_looks,
+          "tab_s_halves.tex": tab_s_halves, "tab_s_halves_dev.tex": tab_s_halves_dev,
+          "tab_s_variants.tex": tab_s_variants, "tab_s_fleet.tex": tab_s_fleet, "tab_s_cic.tex": tab_s_cic}
 
 # ---------------------------------------------------------------- output
 

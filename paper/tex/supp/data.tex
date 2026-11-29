@@ -1,0 +1,51 @@
+\section{Public traces: details}
+\label{sec:data}
+
+No trace is redistributed. For every device the first and the last day are dropped, all timestamps are UTC
+in the prepared files, and days are local days of the place of recording. The traces serve as traffic
+records only: flow types are counted per device and day, and no label of a data set is used.
+
+\paragraph{12 homes} Flow records and the device catalogue of \ibe{tr.homes.sites} homes
+\citep{pashamokhtari2023}, with \ibe{tr.homes.sitedays.lo} to \ibe{tr.homes.sitedays.hi} recording days per
+home. \ibe{tr.homes.dev} devices have at least 10 full active days. Local days are those of Asia/Tokyo.
+
+\paragraph{UNSW 2016} Flow files with TLS and HTTP attributes of a laboratory \citep{wannigama2025}:
+\ibe{tr.unsw.days} recording days within \ibe{tr.unsw.cal} calendar days, of which \ibe{tr.unsw.partial}
+cover less than 20 hours. Local days are those of Australia/Sydney.
+
+\paragraph{UNSW 2025 v1 and v2} Two archives of flow records with one file per local day
+\citep{sivanathan2026}. Every day file runs up to two minutes past local midnight, so a record is never
+placed on a later local day than its file. In an earlier version of the preparation these two minutes
+counted as an active day of their own where the next day was not recorded. The correction was made before
+any clinical data existed and is recorded in the dated method note of the repository.
+
+\paragraph{Deakin D-IoT} The packet captures of the IoT devices of a university laboratory
+\citep{pasquini2025}, \ibe{tr.deakin.files} daily files, reduced to flow records. The captures hold only the
+packets that the devices sent. A flow type is therefore built from what the device itself sent, and the
+opener of a connection is known for TCP only, where a SYN opens and a SYN-ACK answers. Elsewhere the port
+rules decide the role. The device identity is the MAC address. The capture ran in batches that lie up to
+\ibe{tr.deakin.gap} days apart, and devices were added over time, so new flow types after a gap are
+expected. Local days are those of Australia/Melbourne and are taken from the packet timestamps. In two of
+the daily files the packets are not in time order, and the reduction reads the packets in file order.
+
+\paragraph{IoT-ServTrace 2019 and 2022} Time, transport and port of each flow of household devices to a
+service outside the home network \citep{azizi2026}. There is no remote address and no direction, so only
+the \level{port} level can be built, without roles and without the participation filter. Local days are
+those of Asia/Tokyo.
+
+\paragraph{Control network} Flows derived from a one-week packet trace of the control network of a building
+automation system \citep{kabasele2019}. The trace is too short for days, so the sampling unit is six hours
+or one hour (Table~\ref{tab:hvac}). It is used for the ratio of realised to estimated new flow types only.
+
+\paragraph{Device states} Packet captures of \ibe{cic.devices} Wi-Fi devices of the CICIoMT2024 data set in
+the idle state, in active use, in benign operation, after power-on, during user interaction and under
+reconnaissance scans \citep{dadkhah2024}. They are used for Table~\ref{tab:cic} and for the tests of the
+recorder.
+
+\paragraph{Partial recording days} The public traces have no record of when a capture was down. For every
+capture (a trace, or one home of the 12 homes) and every local day, the coverage is the time between the
+first and the last flow record of any device on that day. A day with a coverage of less than 20 hours is a
+partial recording day (Table~\ref{tab:days}).
+
+\stable[\small]{tab_s_days}{tab:days}{Recording days of the traces and the days that the sensitivity
+analyses of Section~\ref{sec:sens} remove.}

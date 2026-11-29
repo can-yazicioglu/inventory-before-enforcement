@@ -1,2 +1,42 @@
 \section{Limitations}
 \label{sec:limits}
+
+The public traces hold consumer IoT devices in homes and laboratories. We found no public trace of a
+hospital or clinic that records flows per device, so the results of Section~\ref{sec:public} show how the
+rules behave, not how clinical devices behave. Several pairs of trace and level rest on few devices, and
+their intervals are wide (Table~\ref{tab:main}).
+
+The procedure was developed on two of the traces and frozen before the others were analysed. Every analysis
+that was added after the freeze is exploratory on the public data, also where its definition was written
+down first.
+
+The first term of \gtc{} is a nominal bound. The count of flow types seen once is not a Poisson count, the
+days are not exchangeable in every trace, and the rule looks every day. We therefore report the realised
+exceedance of the rule and claim no confidence level. The version that is valid at every look shows what
+such a claim would cost (Section~\ref{sec:sensitivity}).
+
+The primary metric assumes that alerts are resolved on the day they are raised. With a list that is never
+updated the exceedance of \gtc{} is up to \ibe{r.gtc.s.hi}\%, and its difference to a fixed window is clear
+at the \level{net} level only. \gtc{} is not better than a quiet streak whose length was tuned in hindsight.
+
+An episode that a rule enforces less than 14 active days before the end of a trace cannot be judged. The
+exceedance therefore describes the episodes that are enforced early, and the share of devices that are
+enforced by a given day has to be read from the Kaplan-Meier curve (Supplementary
+Figure~\ref{S-fig:cert}).
+
+The data limit the flow types. In the UNSW and Deakin traces a LAN peer that is not itself a monitored
+device is identified by its IP address, so an address change creates new flow types. Roles are inferred from
+the port fan-out over the whole trace, which uses hindsight. In the variant that uses the first week only,
+the outcomes of the rules change little (Supplementary Table~\ref{S-tab:variants}). Deakin D-IoT holds only
+what the devices sent and IoT-ServTrace only ports. No trace records when its capture was down, which the
+analysis of partial days can only approximate. The \level{dom} level is not reported, because most traces
+carry no names.
+
+The public traces also keep four behaviours that the recorder of Section~\ref{sec:recorder} no longer has:
+one flow for all senders of a DHCP request within two minutes, a flow type for a device that received a
+packet of a protocol without ports and did not answer, a flow type for a device that sent an ICMP error
+message, and no hourly reports for connections that stay open.
+
+Finally, an allowlist that is derived from observation takes over whatever the device did while it was
+observed. A device that was already compromised during the observation period is not detected, and attacks
+inside allowed connections are out of scope (Section~\ref{sec:setting}).

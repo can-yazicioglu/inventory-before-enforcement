@@ -1,0 +1,129 @@
+\section{Complete tables and further figures}
+\label{sec:tables}
+
+Unless stated otherwise the target is 0.3 new flow types per day and the horizon is the next 14 active days.
+Shares are in percent. An interval is a 95\% percentile interval of a bootstrap over devices and is not
+printed where it has collapsed to a point.
+
+\stable[\scriptsize]{tab_s_rules}{tab:rules}{The three rules, all rows. Ep.: observation episodes. Enf.:
+episodes that the rule enforces at least 14 active days before the end of the trace. Day: median
+enforcement day. Exceedance: enforced episodes whose alert-day rate exceeded the target. Type rate: enforced
+episodes whose rate of new flow types exceeded the target. Never: alert-day exceedance if the list is never
+updated. Dev.: devices with an episode above the target over devices with an enforced episode. Limit: exact
+upper limit for that share of devices.}
+
+\clearpage
+\paragraph{Other targets and horizons} At the target 0.1 \gtc{} enforces on a median day between
+\ibe{r.e01.gtc.day.lo} and \ibe{r.e01.gtc.day.hi}, and \ibe{r.e01.gtc.a.lo} to \ibe{r.e01.gtc.a.hi}\% of its
+enforced episodes exceed the target in alert days (Table~\ref{tab:targets}). In the 12 homes the traces are
+too short for an enforcement at that target. At the target 1.0 an alert-day rate cannot exceed the target,
+so only the rate of new flow types is informative. Over the next 7 active days the alert-day exceedance of
+\gtc{} is \ibe{r.h7.gtc.a.lo} to \ibe{r.h7.gtc.a.hi}\% and that of fixed 14 days at the \level{net} level
+\ibe{r.h7.f14.net.a.lo} to \ibe{r.h7.f14.net.a.hi}\%. Over the next 30 active days the two ranges are
+\ibe{r.h30.gtc.a.lo} to \ibe{r.h30.gtc.a.hi}\% and \ibe{r.h30.f14.net.a.lo} to \ibe{r.h30.f14.net.a.hi}\%
+(Table~\ref{tab:horizons}).
+
+\stable[\scriptsize]{tab_s_targets}{tab:targets}{\gtc{} at the targets 0.1 and 1.0. Columns as in
+Table~\ref{tab:rules}.}
+
+\stable[\small]{tab_s_horizons}{tab:horizons}{Alert-day exceedance over the next 7 and the next 30 active
+days. A dash: the stored tables do not hold that horizon for the trace.}
+
+\clearpage
+\paragraph{The estimates} Tables~\ref{tab:cal} to \ref{tab:alert} hold the numbers behind the figures of the
+paper on the ratio of realised to estimated new flow types, on exchangeable days and on alert days. In UNSW
+2025 v1 one device with very many flow types decides the pooled ratio alone, which is why the measure of the
+paper is the median over devices.
+
+\stable{tab_s_cal}{tab:cal}{Realised over estimated new flow types, first observation episode, $T\ge 7$, no
+smoothing. Est.\ $>0$: devices with an estimate above zero. Median ratio: over these devices, with its
+interval. Corrected: with the correction for change over time. Pooled ratio: all devices together. Above 1:
+devices with a ratio above 1.}
+
+\stable[\small]{tab_s_hvac}{tab:hvac}{Control network: pooled ratio of realised to estimated new flow types
+with sampling units of six hours and of one hour.}
+
+\stable[\small]{tab_s_exch}{tab:exch}{Permutation test of exchangeable days. Ratio: flow types first seen in
+the second half of a device's days over the same count after random permutations of its days, or of its
+weeks. Rejected: devices for which the test rejects at the 5\% level. The test describes the traces and is
+not part of the rule.}
+
+\stable[\small]{tab_s_alert}{tab:alert}{Alert days, first observation episode, $T\ge 7$. Realised: days
+with a flow type that the device had never shown before. Estimated: mean of $D(T)/T$. Ratio: realised over
+estimated, with its interval. Within the bound: days whose number of new flow types did not exceed the 90\%
+order-statistic bound, which is defined from $T=9$ on.}
+
+\clearpage
+\paragraph{Comparisons between rules} Table~\ref{tab:pair} judges a fixed window of 14 days apart on the
+episodes that \gtc{} enforced and on those it did not. Table~\ref{tab:match} compares \gtc{} with the quiet
+streak whose length was tuned in hindsight to the same share of enforced episodes.
+Figure~\ref{fig:risk} shows every threshold of the rules.
+
+\stable[\small]{tab_s_pair}{tab:pair}{Enforcement on day 14, apart on the episodes that \gtc{} also enforced
+and on those it did not. Fixed 14 and \gtc: episodes whose rate of new flow types exceeded the target under
+that rule. Alert days: the same for the alert-day rate under fixed 14 days. $n$: number of episodes.}
+
+\stable{tab_s_match}{tab:match}{Quiet streak with the length in days whose share of enforced episodes is
+closest to that of \gtc, chosen in hindsight between 5 and 60 days. Enforced: episodes enforced. Day: median
+enforcement day. Difference in exceedance in percentage points, quiet streak minus \gtc, with the interval
+of a paired bootstrap over devices.}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig_risk_coverage}
+\caption{Alert-day exceedance against the share of episodes enforced, for every threshold of the rules,
+judged against the one target 0.3. Large marks: the rules as the paper uses them.}
+\label{fig:risk}
+\end{figure}
+
+\clearpage
+\paragraph{Length of a capture} Figure~\ref{fig:cert} gives the share of devices that \gtc{} enforces by day
+$T$, and Table~\ref{tab:length} the share of devices that can be evaluated when a capture is cut short.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig_certification}
+\caption{Share of devices that \gtc{} enforces by day $T$ (Kaplan-Meier), target 0.3.}
+\label{fig:cert}
+\end{figure}
+
+\stable[\small]{tab_s_length}{tab:length}{Devices whose first observation episode can be evaluated over 14
+further active days when the capture is cut to its first 20 to 42 active days. In brackets: devices whose
+trace is at least that long.}
+
+\clearpage
+\paragraph{Variants of the preparation} For the two traces on which the procedure was developed, four
+variants change one choice of the preparation each (Table~\ref{tab:variants}). Without the participation
+filter, unanswered inbound records count. With roles from the first week, the port fan-out is taken from the
+first seven days of every device and then kept, so that no later day is used. The strict filter also drops
+outbound records on days on which the device sent no payload to the peer and did not open the connection.
+With UTC days, days are cut at midnight UTC and not at local midnight. The alert-day exceedance of \gtc{} is
+\ibe{r.var.keep.gtc.a.lo} to \ibe{r.var.keep.gtc.a.hi}\% without the filter, \ibe{r.var.prefix.gtc.a.lo} to
+\ibe{r.var.prefix.gtc.a.hi}\% with roles from the first week, \ibe{r.var.strict.gtc.a.lo} to
+\ibe{r.var.strict.gtc.a.hi}\% with the strict filter and \ibe{r.var.utc.gtc.a.lo} to
+\ibe{r.var.utc.gtc.a.hi}\% with UTC days.
+
+\stable[\small]{tab_s_variants}{tab:variants}{Alert-day exceedance under four variants of the preparation.
+None: no participation filter. Week 1: roles from the first week. Strict: strict filter. UTC: days cut at
+midnight UTC.}
+
+\paragraph{One list for several homes, and device states} Table~\ref{tab:fleet} and Figure~\ref{fig:fleet}
+compare a list per home with one list for all homes that run the same product. LAN peers are reduced to one
+class there, so that rules carry over between homes. Table~\ref{tab:cic} gives the share of flows that a
+list blocks, by the device states that were observed to build it.
+
+\stable[\small]{tab_s_fleet}{tab:fleet}{12 homes: new flow types per device and day, and alert days, after
+the observation period, with a list per home and with one list for all homes that run the same product.
+Devices: pairs of device and home. Factor: own list over shared list.}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig_fleet}
+\caption{12 homes. Left: flow types of a further home that are already on a list built from other homes
+that run the same product. Right: new flow types per device and day with a list per home and with one list
+for all homes.}
+\label{fig:fleet}
+\end{figure}
+
+\stable[\small]{tab_s_cic}{tab:cic}{Device states: flows that a list blocks, all \ibe{cic.devices} devices
+together, by the states that were observed to build the list.}

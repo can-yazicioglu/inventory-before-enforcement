@@ -10,6 +10,16 @@
 \renewcommand{\thefigure}{S\arabic{figure}}
 \renewcommand{\theequation}{S\arabic{equation}}
 
+% A generated table: [font size]{file in generated/}{label}{caption}
+\newcommand{\stable}[4][\footnotesize]{%
+\begin{table}[htbp]
+\centering
+\caption{#4}\label{#3}
+\smallskip
+#1\setlength{\tabcolsep}{4pt}%
+\input{generated/#2}
+\end{table}}
+
 \title{Supplementary material\\[1ex]
 \large Inventory before enforcement: when can passively derived network allowlists be enforced for
 devices that cannot run security software?}
@@ -22,5 +32,11 @@ devices that cannot run security software?}
 \input{supp/overview}
 \input{supp/method_details}
 \input{supp/recorder_details}
+\input{supp/data}
+\input{supp/tables}
+\input{supp/sensitivity}
+
+\bibliographystyle{elsarticle-harv}
+\bibliography{refs}
 
 \end{document}
