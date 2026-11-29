@@ -1,0 +1,28 @@
+% Wrapper for the journal class. The text itself is in sections/ and does not depend on the class.
+% Build: see README.md in this directory.
+\documentclass[preprint,12pt,authoryear]{elsarticle}
+\input{preamble}
+\externaldocument[S-]{supplement}
+
+\journal{Computers \& Security}
+
+\begin{document}
+
+\begin{frontmatter}
+\title{Inventory before enforcement: when can passively derived network allowlists be enforced for
+devices that cannot run security software?}
+% Authors, affiliations, abstract, keywords and highlights are added with the full draft.
+\end{frontmatter}
+
+% \input{sections/introduction}       % written with the full draft
+\input{sections/related}
+\input{sections/method}
+\input{sections/recorder}
+\input{sections/results_public}
+% \input{sections/results_site}       % after the recording at the site
+% \input{sections/gateway}            % after the gateway measurements
+% \input{sections/discussion}         % written with the full draft
+\input{sections/limitations}
+% \input{sections/conclusion}         % written with the full draft
+
+\end{document}

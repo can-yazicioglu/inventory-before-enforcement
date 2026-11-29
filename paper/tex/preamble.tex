@@ -1,0 +1,34 @@
+% Shared by main.tex and supplement.tex. Nothing here depends on the journal class.
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{threeparttable}
+\usepackage{microtype}
+\usepackage{xr}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../figures/}}
+
+% Numbers. The text never holds a result as a typed number: it cites a key, and make_tables.py
+% writes the value of every cited key from the stored tables into generated/numbers.tex.
+\makeatletter
+\newcommand{\ibeset}[2]{\expandafter\gdef\csname ibe@#1\endcsname{#2}}
+\newcommand{\ibe}[1]{%
+  \ifcsname ibe@#1\endcsname\csname ibe@#1\endcsname
+  \else\PackageError{ibe}{Unknown number key '#1': run make_tables.py}{}\textbf{??}\fi}
+\makeatother
+\input{generated/numbers}
+
+\theoremstyle{plain}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{definition}
+\newtheorem*{assumptionE}{Assumption E (exchangeable days)}
+
+\newcommand{\E}{\mathbb{E}}
+\renewcommand{\P}{\mathbb{P}}
+\newcommand{\gtc}{GT\nobreakdash-C}
+\newcommand{\level}[1]{\textsf{#1}}

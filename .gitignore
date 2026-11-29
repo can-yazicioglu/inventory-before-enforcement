@@ -19,3 +19,14 @@ models.csv
 unclassified_domains.json
 site.json
 recipient.asc
+# LaTeX build products (the paper is built from paper/tex, the PDF is not kept in the repository)
+paper/tex/*.aux
+paper/tex/*.bbl
+paper/tex/*.blg
+paper/tex/*.fdb_latexmk
+paper/tex/*.fls
+paper/tex/*.log
+paper/tex/*.out
+paper/tex/*.spl
+paper/tex/*.synctex.gz
+paper/tex/*.pdf
