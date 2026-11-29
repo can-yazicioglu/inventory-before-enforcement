@@ -1,2 +1,57 @@
 \section{Related work}
 \label{sec:related}
+
+\paragraph{Allowlists derived from traffic} That a device with a narrow purpose can be confined to the
+connections it needs is an established idea. Manufacturer Usage Description lets a manufacturer declare
+these connections \citep{rfc8520}, and \citet{hamza2022} derive such profiles from the traffic of consumer
+devices and check running devices against them. Where no profile exists the list is derived from
+observation, and the open question is how long to observe. \citet{barbosa2013} derive flow allowlists for
+SCADA networks and end the observation after one day, because the second day added no flow.
+\citet{mani2025} derive segmentation policies for cloud networks from one day of flow logs and measure
+afterwards how much later traffic violates them. \citet{azizi2025} call a service-level fingerprint of a
+household device stable when successive windows look alike. \citet{he2024} show that allowlists of remote
+endpoints need observations from many instances of a product, and so treat completeness as a question of
+how many devices. Guidance on zero trust tells operators to run a policy in a reporting-only mode before it
+is enforced and names no duration \citep{nist800207,cisa2025}. These works fix the observation period in
+advance or stop when a day adds nothing new. None of them estimates how much has not appeared yet.
+
+\paragraph{Behaviour across states and time} Measurement studies explain why a short observation falls
+short. Devices expose different traffic when they are idle and when they are used \citep{ren2019}, part of
+their traffic can be blocked without breaking them \citep{mandalari2021}, and methods that identify devices
+from their traffic lose accuracy within weeks because the traffic changes \citep{kolcun2021}.
+\citet{dekeersmaeker2025} find flows that appear only when the usual path of a device is blocked. Passive
+observation cannot see such fallback flows, so a list that is derived from observation describes normal
+operation only. Section~\ref{sec:length} puts a number on the first of these effects for allowlists.
+
+\paragraph{Estimating the unseen and deciding when to stop} The estimates of this paper come from the
+problem of unseen species. The Good-Turing estimate \citep{good1953} and its form for incidence data
+\citep{chao2017} give the expected number of new types in one more sampling unit, and the generalised
+sample coverage of \citet{ma1993} gives the probability of any new type. Stopping a search when the
+estimated chance of a discovery is low goes back to \citet{rasmussen1979} and is used in ecology
+\citep{chao2009}. In software engineering \citet{bohme2018} treats testing as species discovery,
+\citet{lee2026} separate the expected number of new elements from the probability of any new element when
+they decide to stop a fuzzing campaign, and \citet{busany2016} stop reading logs after a computed number of
+traces without new information. Two recent preprints address what our rule leaves open.
+\citet{colombi2026} bound the probability of the most common unseen category, and \citet{li2026} keep a
+bound on the unseen valid when it is checked after every observation. Our rule is checked daily without
+such a correction, which is why we report its realised exceedance and also evaluate a version that is valid
+at every look (Section~\ref{sec:sensitivity}). We claim no new statistics. To our knowledge this is the
+first study that uses these estimates on day-level data to decide when a passively derived allowlist of a
+device can be enforced, and that checks the estimates against what happens on later days in several
+independent networks.
+
+\paragraph{Healthcare networks} Measurements of healthcare networks are rare. \citet{vargas2019} analyse
+six months of passive DNS and TLS data of a hospital system with several campuses, which shows what leaves
+the network and little about the connections inside it. \citet{dupont2020} report from many healthcare
+organisations that most medical devices sit outside any dedicated network segment. Scans of the Internet
+find exposed healthcare services \citep{bruggemann2026,yaben2026}. These studies document exposure. They
+do not derive or evaluate allowlists for the devices inside a clinical network. Regulators name network
+isolation and monitoring on the network side as compensating controls for legacy medical devices and warn
+about the administrative burden \citep{imdrf2023}. The method of this paper is aimed at that burden.
+
+\paragraph{Segmentation and traces} \citet{mhaskar2021} construct a segmentation formally from the access
+policies of the resources, which presupposes that the communication to be allowed is known. Our question
+comes before theirs: when is the observed communication known well enough to be enforced.
+\citet{guerra2022} review how difficult it is to label network traffic. We use the public traces without
+their labels, as records of what devices did, and state in Section~\ref{sec:limits} where they fall short
+of a clinical network.
