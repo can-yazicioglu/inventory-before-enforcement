@@ -1,0 +1,92 @@
+\section{Flow types: details}
+\label{sec:details}
+
+\paragraph{Roles in connection logs} A connection log knows the opener only if it saw the connection being
+opened. A TCP record without the opening SYN and without the answering SYN-ACK was picked up in the middle
+of a conversation, and a UDP record whose first packet came from a service port is the answer to a question
+the log does not hold. The roles of both are inferred like those of a flow export, and they count for a
+device only if the device sent a packet in them.
+
+\paragraph{Peers behind a router} A frame that crosses a router carries the router's MAC address. At the
+clinical site the device behind it is then named by the MAC address that answers for its IP address in ARP
+or IPv6 neighbour discovery on the mirrored networks.
+
+\paragraph{Protocols without ports} ICMP, ICMPv6, IGMP, tunnels and other protocols without ports are one
+service per peer and have no inbound role. At the clinical site their records count for the answering side
+only if it sent a packet, and an ICMP error message, which is a refusal like a reset, counts for nobody. In
+the public data they count for both sides.
+
+\paragraph{Presence} Presence of a flow type on a day is measured to the clock hour.
+
+\section{Further results on the estimates}
+\label{sec:theory}
+
+The notation is that of the paper. Proposition 1 and its corollaries are sums of expectations over types,
+which is why dependence between types does not matter for them. Proposition 2 and the order-statistic bound
+use the joint exchangeability of the days.
+
+\begin{proof}[Proof of Corollary 1 of the paper]
+Proposition 1 at length $T$ gives $\E[Q_1(T)]/T=\E[N(T)]$. Let $M$ be the number of types observed on day
+$T+1$ and on none of the days $1,\dots,T-1$. Then $M\ge N(T+1)$, and swapping days $T$ and $T+1$ shows
+$\E[M]=\E[N(T)]$.
+\end{proof}
+
+\setcounter{corollary}{1}
+\begin{corollary}[any additive cost]
+\label{cor:cost}
+Let $w_{j,t}\ge 0$ be a cost attached to type $j$ on day $t$ (for example the number of records that would
+be blocked) such that the days with their costs are exchangeable. Then the expected cost of the types new on
+day $T+1$ equals $1/(T+1)$ times the expected total cost of the types seen on exactly one day, each counted
+on its day.
+\end{corollary}
+
+\begin{corollary}[recent window]
+\label{cor:window}
+Let $1\le W\le T$ and suppose the joint law of the $T+1$ days is invariant under permutations of the last
+$W+1$ days, the first $T-W$ days being held fixed. Let $R_W(T+1)$ be the number of types seen on exactly one
+of the days $1,\dots,T+1$, that day being one of the last $W+1$, and $R_W(T)$ the number of types seen on
+exactly one of the days $1,\dots,T$, that day being one of the last $W$. Then
+$\E[N(T+1)]=\E[R_W(T+1)]/(W+1)\le \E[R_W(T)]/W$.
+\end{corollary}
+
+\paragraph{A form of the alert-day estimate that holds on every path} Because a later day can only remove
+uniqueness from earlier days, $D(T+1)\le D(T)+1$ on every path, so the observable $(D(T)+1)/(T+1)$ is never
+below $D(T+1)/(T+1)$. In expectation this is weaker than $\E[D(T)]/T$ by $(T-\E[D(T)])/(T(T+1))$. We use
+$D(T)/T$ as the estimate and mention the other form because it holds path by path and is never zero.
+
+\section{The complete procedure}
+\label{sec:procedure}
+
+\begin{enumerate}
+\item Identify each device by its MAC address (at the clinical site by the pseudonym that the recorder
+  derives from it, also when a frame arrives through a router). A virtual machine is its own device. Routers
+  are not devices.
+\item Keep connection metadata only: time, transport, ports, sides, bytes, state.
+\item Assign the role and the service port. Collapse service ports of 32768 and above.
+\item Label the peer at the chosen level. Well-known multicast groups are named. IPv6 solicited-node groups
+  form one class, because their addresses embed bits of the target's address.
+\item Apply the participation filter per device, day, service and peer.
+\item Count each flow type once per active local day: on the day a connection starts and on every later day
+  on which the device still sends packets in it. Drop partial days.
+\item Each day compute $Q_1(T)$ and $U(T)$. Stop at the first $T\ge 7$ with $U(T)\le\varepsilon$.
+\item The allowlist is the set of flow types seen on at least one day of the observation period. As a
+  sensitivity analysis the list is also built from types seen on at least two and at least three different
+  days.
+\item After enforcement a connection outside the list raises an alert. Blocking follows after a grace period
+  (alert, then block).
+\item Fixed observation windows of 7, 14, 21 and 28 days, the quiet streak ($3/\varepsilon$ days without a
+  new type) and the recent discovery rate (types first seen in the last 14 days, per day) are the comparison
+  rules. They use the same flow types and the same filter.
+\end{enumerate}
+
+\section{Recomputation by a second program}
+\label{sec:second}
+
+All stored tables were reproduced from scratch. The enforcement days and the two exceedance shares of
+\gtc, of the chi-square limit alone, of the quiet streak and of the fixed windows were also recomputed for
+the 14-day horizon at the \level{port}, \level{svc} and \level{net} levels by a second program that uses
+sets and loops instead of matrices (\texttt{analysis/indep.py}). It starts from the same table of flow types
+per device and day and follows the same conventions, so it checks the computation of the rule and of the
+outcomes, not the preparation of the data. The preparation of the UNSW 2016 data was repeated separately
+(\texttt{analysis/indep\_unsw.py}). Intervals, the ratios of realised to estimated new flow types, the curves
+of enforcement by day and the other tables were not recomputed independently.

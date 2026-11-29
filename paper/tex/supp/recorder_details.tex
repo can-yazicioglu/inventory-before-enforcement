@@ -1,0 +1,37 @@
+\section{Recorder: measures and verification}
+\label{sec:recorder}
+
+Six measures make the connection log say what an enforcement point would see.
+\begin{enumerate}
+\item A connection that stays open is reported at every full hour in which it carries packets, and once more
+  when it ends. Which side sent on which day is taken from these reports, not from the record written at the
+  end.
+\item A silent TCP connection is kept for a day and a silent UDP flow for two minutes, so that a
+  conversation is not cut into pieces whose first speaker is mistaken for the opener.
+\item A record whose opener was not seen is marked, so that its roles are inferred and not taken at face
+  value.
+\item Packets that every device sends from the same address (a DHCP request) get one record per sender.
+\item A device that is reached through a router is named by its own MAC address, which the recorder takes
+  from ARP and neighbour discovery and keeps at the site.
+\item A tunnel is recorded as one flow of the device that keeps it, without looking inside.
+\end{enumerate}
+
+Before use the recorder was reviewed in three rounds from the code alone, each time once for what can leave
+the site and once for what is measured. Every case these reviews found is now part of the tests.
+
+The chain from packets to the stopping rule was verified in two ways. A public capture was replayed as
+identical days, where the correct answers are known in advance. And a hand-made capture with one case for
+every situation above (a connection open for 50 hours, one that never closes, one picked up in the middle
+with the server speaking first, silence, a slow answer, refusals, midnight, three devices asking for an
+address at once, a ping that runs for days, a device that is switched off, two VLANs joined by a router,
+tunnels) was run through the whole chain and gave exactly the flow types written down beforehand, for every
+device and day.
+
+\section{Platform selection}
+\label{sec:platform}
+
+Microcontrollers were excluded because they cannot run a Linux network stack or Zeek. FPGA platforms such as
+NetFPGA SUME target 10~Gb/s and above and would add cost and development effort without benefit at the
+1~Gb/s links we study. The earlier Raspberry Pi 4 offers neither an accessible PCIe lane nor an on-board
+clock. Fanless x86 appliances with four Intel I226 ports are the more capable recorder and remain our
+scale-up path for larger hospital networks, at roughly twice the cost.

@@ -1,2 +1,236 @@
 \section{Method}
 \label{sec:method}
+
+\subsection{Setting and threat model}
+\label{sec:setting}
+
+We consider devices that cannot run endpoint security software: embedded devices (IP phones, printers,
+cameras, recorders, storage, medical devices) and vendor-managed PCs that drive medical devices. We call
+them \emph{agentless}. The defender controls a gateway or switch through which the device's traffic passes
+and wants to enforce, per device, an allowlist of connections. Everything outside the list raises an alert
+and is later blocked. The adversary is any party that makes the device open or accept a connection it does
+not normally have: a compromised device reaching out, or a compromised neighbour reaching in. We do not
+address attacks that stay inside allowed connections.
+
+The allowlist is derived from passive observation only. No probe is sent and no device is touched. The
+question of this paper is when the observation may stop. The answer is an estimate computed from counts of
+what has been observed. No model is trained, and the public traces of Section~\ref{sec:public} serve as
+traffic records, not as labelled data.
+
+\subsection{Flow types}
+\label{sec:flowtypes}
+
+A \emph{flow type} is one allowlist rule: \textit{transport / role / service port @ peer}.
+\begin{itemize}
+\item \emph{Role} is \texttt{out} if the device opens the connection and \texttt{in} if it accepts it.
+  Connection logs record the opener. Flow exports do not, so there the role is inferred from the ports: port
+  fan-out over the device's trace, then a port below 1024, then equal ports, then the recorded initiator,
+  then the lower port. A record of a connection log whose opening was not seen is treated like a flow export
+  (Supplementary Section~\ref{S-sec:details}).
+\item \emph{Service port} is the responder's port. Ports 32768 and above form one class, because they are
+  ephemeral on common systems. Protocols without ports are one service per peer.
+\item \emph{Peer} depends on the level of detail (Table~\ref{tab:levels}). A LAN peer is always a stable
+  device identity (MAC address or its pseudonym), never an IP address when a MAC address is available.
+\end{itemize}
+
+\begin{table}
+\caption{Levels of detail of the peer in a flow type. Scope is one of LAN, WAN, multicast and broadcast. The
+\level{proto} level also drops the service port.}
+\label{tab:levels}
+\centering\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Level & LAN peer & WAN peer & Use \\
+\midrule
+\level{proto} & scope only & scope only & coarsest baseline \\
+\level{port} & scope only & scope only & secondary \\
+\level{svc} & device identity & any & primary \\
+\level{dom} & device identity & registered domain if known & where names are available \\
+\level{net} & device identity & /24 (IPv4) or /48 (IPv6) & secondary \\
+\level{host} & device identity & address & finest baseline \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Participation filter} An inbound service counts on a day only if the device took part on that
+day with that peer: it sent payload (flow exports) or it answered with anything but a reset (connection
+logs). Scans and floods that the device does not answer are not device behaviour. Without the filter they
+would enter the allowlist as rules that admit the scanner.
+
+\paragraph{Presence and sampling unit} A flow type is present for a device on a day if a connection of that
+type starts on that day, or if the device sends a packet on that day in a connection of that type that is
+already open. A connection that a device keeps open for weeks would otherwise count once, or never if it was
+opened before the observation began. The sampling unit is a local calendar day on which the device is
+active. The first and the last active day of every device are partial and are dropped, as is any day on
+which the recorder was down for more than one hour inside working hours. A device enters the analysis if at
+least 10 full active days remain.
+
+\subsection{How many new flow types tomorrow?}
+\label{sec:estimates}
+
+Fix a device. Let $\mathcal{S}$ be the countable set of flow types and let $X_{j,t}\in\{0,1\}$ indicate that
+type $j$ is observed on day $t$. Write $X_t=(X_{j,t})_{j\in\mathcal{S}}$ for the observation of day $t$,
+$C_j(T)=\sum_{t\le T}X_{j,t}$, $Q_k(T)=|\{j: C_j(T)=k\}|$ for the number of types seen on exactly $k$ of the
+first $T$ days, and $N(T+1)=|\{j: C_j(T)=0,\ X_{j,T+1}=1\}|$ for the number of types that are new on day
+$T+1$. $N(T+1)$ is exactly the number of distinct allowlist violations that enforcement after day $T$ would
+produce on day $T+1$.
+
+\begin{assumptionE}
+The joint law of $(X_1,\dots,X_{T+1})$ is invariant under permutations of the days, and
+$\E[\sum_j X_{j,1}]<\infty$. $T$ is a constant: the statements of this section are for a number of days fixed
+in advance, not for a day chosen by looking at the data.
+\end{assumptionE}
+
+Nothing is assumed about the types: they may be dependent, heavy-tailed and infinitely many.
+
+\begin{proposition}
+\label{prop:rate}
+Under E, $\E[N(T+1)]=\E[Q_1(T+1)]/(T+1)$.
+\end{proposition}
+
+\begin{proof}
+For $t\le T+1$ let $A_t$ be the number of types observed on day $t$ and on no other of the $T+1$ days. Then
+$Q_1(T+1)=\sum_t A_t$ and $N(T+1)=A_{T+1}$. Each $A_t$ is the same function of the day sequence after day
+$t$ is moved to the last position, so $\E[A_t]=\E[A_{T+1}]$ by exchangeability. Summing over $t$ gives
+$\E[Q_1(T+1)]=(T+1)\,\E[N(T+1)]$.
+\end{proof}
+
+The estimate $Q_1/T$ goes back to Turing and Good \citep{good1953}, who gave it for samples of individuals.
+\citet{robbins1968} showed that the share of outcomes seen exactly once among $n+1$ observations is an
+unbiased estimate of the expected probability that observation $n+1$ is new. For incidence data, where one
+sampling unit records the presence of many species at once, \citet{chao2017} use $Q_1/T$ as the expected
+number of new species in one more unit, and \citet{ayed2019} prove the identity for units whose types occur
+independently. These results assume independent sampling units. Proposition~\ref{prop:rate} states the same
+identity for exchangeable days. Its proof is the leave-one-out argument, which needs symmetry only. We do not
+claim it as new.
+
+\begin{corollary}[the estimate is conservative on average]
+\label{cor:conservative}
+Under E and for $T\ge 1$, $\E[Q_1(T)/T]\ge \E[N(T+1)]$. The gap is $2\,\E[Q_2(T+1)]/(T(T+1))$. On a single
+path $N(T+1)$ can exceed $Q_1(T)/T$.
+\end{corollary}
+
+The proof, and two further corollaries for additive costs such as blocked records and for a recent window of
+days, are in Supplementary Section~\ref{S-sec:theory}.
+
+\begin{proposition}[alert days]
+\label{prop:alert}
+An alert day is a day with at least one new type. Let $D(T)$ be the number of the first $T$ days that carry
+a type seen on no other of these days. Under E,
+$\P[N(T+1)\ge 1]=\E[D(T+1)]/(T+1)\le \E[D(T)]/T$.
+\end{proposition}
+
+\begin{proof}
+Let $B_t$ indicate that day $t$ carries a type seen on no other of the $T+1$ days. Then
+$D(T+1)=\sum_t B_t$, and $B_{T+1}$ is the indicator of an alert on day $T+1$. Exchangeability gives the
+identity as in Proposition~\ref{prop:rate}, and the inequality follows as in
+Corollary~\ref{cor:conservative}.
+\end{proof}
+
+The estimate $D(T)/T$ is not new. It is the generalised sample coverage estimator of \citet{ma1993} for
+observations that belong to several classes at once, and \citet{lee2026} use it as the discovery probability
+in software testing. The identity is the leave-one-out argument for the event that tomorrow is not covered
+by what was seen so far. The same argument bounds the expected violation probability in scenario
+optimisation \citep{calafiore2005} and gives the classical order-statistic limits \citep{wilks1941}. What we
+add is the exact finite-sample form for exchangeable days.
+
+\begin{proposition}[order-statistic bound]
+\label{prop:bound}
+Let $u_t$ be the number of types seen on day $t$ and on no other of the first $T$ days, and
+$u_{(1)}\le\dots\le u_{(T)}$ their ordered values. Under E, $\P[N(T+1)\le u_{(k)}]\ge k/(T+1)$ for every
+$k\le T$. With $k=\lceil(1-\alpha)(T+1)\rceil$ this is an upper bound for the count of the next day at level
+$1-\alpha$ if $T\ge 1/\alpha-1$. For smaller $T$ the bound is infinite. The probability refers to the $T+1$
+days jointly, not to the next day given the first $T$.
+\end{proposition}
+
+\begin{proof}
+Let $u'_t$ be the number of types unique to day $t$ among all $T+1$ days. These counts are exchangeable and
+$u'_{T+1}=N(T+1)$, so $N(T+1)$ is at most the $k$-th smallest of all $T+1$ counts with probability at least
+$k/(T+1)$. For $k\le T$ this is the event that $N(T+1)$ is at most the $k$-th smallest of
+$u'_1,\dots,u'_T$. Finally $u'_t\le u_t$ for $t\le T$, because a later day can only remove uniqueness.
+\end{proof}
+
+The first two steps are the classical order-statistic argument \citep{wilks1941}. It was stated for
+independent samples and uses only the symmetry of the $T+1$ counts. The third step is specific to this
+problem. We evaluate the bound at $\alpha=0.1$, where it needs $T\ge 9$. Operators count alert days, not
+types, so the primary metric of this paper is stated in alert days.
+
+\subsection{The stopping rule \gtc}
+\label{sec:rule}
+
+The point estimate of the next-day rate is $Q_1(T)/T$. \gtc{} adds two terms:
+\begin{equation}
+\label{eq:gtc}
+U(T)=\frac{\chi^2_{0.95}\bigl(2(Q_1(T)+1)\bigr)}{2T}+\bigl[\bar{e}_{14}(T)\bigr]_+ ,
+\qquad e_t=N(t)-\frac{Q_1(t-1)}{t-1}.
+\end{equation}
+Here $\chi^2_{0.95}(k)$ is the 0.95 quantile of the chi-square distribution with $k$ degrees of freedom, and
+$\bar{e}_{14}(T)$ is the mean of the last 14 one-step-ahead errors $e_t$ up to day $T$.
+
+The first term is the one-sided upper 95\% limit of a Poisson mean given the count $Q_1(T)$
+\citep{garwood1936}, divided by $T$. It is nominal in three respects. $Q_1(T)$ is not a Poisson count: types
+that appear together make it over-dispersed, and the limit then covers the expected rate less often than
+95\% of the time. The limit refers to a $T$ fixed in advance, while the rule looks every day, so the 95\%
+does not carry over to the stopping day. And it bounds an expected rate, while the evaluation looks at the
+realised rate of 14 days, which scatters around its expectation. We therefore treat 0.95 and $\varepsilon$
+as constants of a decision rule and report its realised error rates. We do not claim a confidence level at
+the stopping day.
+
+The second term is a one-step-ahead correction for change over time. Errors are counted from day 3 on, and
+the term is used once at least three errors exist. It delays enforcement when recent errors are positive. It
+does not remove the effect of change over time.
+
+\paragraph{Rule} Enforce on the first day $T\ge 7$ with $U(T)\le\varepsilon$. The primary target is
+$\varepsilon=0.3$ new flow types per day, with 1.0 and 0.1 as secondary targets. If no type has been seen
+exactly once, the first term equals $\chi^2_{0.95}(2)/(2T)=2.996/T$, the rule of three \citep{hanley1983}.
+The term cannot be smaller, and the second term is not negative. \gtc{} therefore cannot enforce at the
+target 0.3 before day 10, nor at 0.1 before day 30, whatever the device does, and the floor $T\ge 7$ binds
+only for the target 1.0. This is a property of \gtc, not a general limit. An observation episode starts on
+the first full day of every device and again every 21 days, as long as at least 21 further days remain.
+
+The allowlist is the set of flow types seen on at least one day of the observation period. After
+enforcement a connection outside the list raises an alert, and blocking follows after a grace period. The
+complete procedure is listed step by step in Supplementary Section~\ref{S-sec:procedure}.
+
+\paragraph{Comparison rules} Fixed observation windows of 7, 14, 21 and 28 days, the quiet streak
+($3/\varepsilon$ days without a new type) and the recent discovery rate (types first seen in the last 14
+days, per day). They use the same flow types and the same filter.
+
+\subsection{Evaluation}
+\label{sec:evaluation}
+
+For every observation episode that a rule enforces at day $T$ we look at the next 14 active days. An
+\emph{alert day} is a day on which the device uses at least one flow type that it has never used before,
+neither in the observation period nor on an earlier day after enforcement. This counts the days on which the
+operator has to decide about something new, and it assumes that every alert is resolved on the day it is
+raised. Under the stricter reading, in which the allowlist stays as it was on the enforcement day, a new
+type alerts on every day on which it is used. Assumption E speaks about this stricter number: every later
+day then has the same probability $\E[D(T+1)]/(T+1)$ of carrying a type outside the list. We report it next
+to the primary metric, as the rate under a list that is \emph{never updated}.
+
+The \emph{primary metric} is the share of enforced episodes whose alert-day rate in that horizon exceeds
+$\varepsilon$. With $\varepsilon=0.3$ and 14 days this means at least five alert days. Intervals are
+percentile intervals of a bootstrap that resamples devices with all their episodes. When no enforced episode
+exceeds the target this interval collapses to a point, so every row also states the number of devices behind
+it and the exact upper limit for that number of devices \citep{clopper1934}. \gtc{} bounds the expected
+number of new types per day, and a day with any number of new types is one alert day. The alert-day rate
+therefore never exceeds the type rate, and we report the exceedance of both. For the target 1.0 only the
+type-rate metric is informative, because an alert-day rate cannot exceed 1.
+
+An episode counts as enforced only if the rule fires at least 14 active days before the end of the trace.
+Episodes that are enforced later cannot be evaluated and are counted as not enforced. The share of devices
+enforced by day $T$ is therefore read from the Kaplan-Meier curve, and the exceedance refers to the episodes
+that are enforced early. We also report the median enforcement day and, per device, the ratio of realised to
+estimated new flow types (first episode, $T\ge 7$, no smoothing).
+
+The method, the metrics and three expectations were written down before the validation traces and the
+clinical data were seen, in a dated note that is kept with the code: a ratio of realised to estimated new
+flow types near or below 1 in a control network and in the clinical data, an alert-day exceedance of \gtc{}
+below 10\%, and fixed windows clearly worse at the \level{net} level. They are reported as they turn out.
+Later additions are dated in the same note.
+
+All stored tables were reproduced from scratch. A second program recomputed the enforcement days and the two
+exceedance shares of \gtc, the quiet streak and the fixed windows for the 14-day horizon at the
+\level{port}, \level{svc} and \level{net} levels. It starts from the same table of flow types per device and
+day, so it checks the computation of the rule and of the outcomes, not the preparation of the data
+(Supplementary Section~\ref{S-sec:second}).
